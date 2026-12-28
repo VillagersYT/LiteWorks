@@ -1,0 +1,50 @@
+# Bonjour — le plus petit plugin LiteScript : un message animé.
+# OK ou EXE : compter les appuis (le total est sauvegardé) · Retour : quitter.
+#
+# nom : Bonjour
+# description : Premier plugin LiteScript
+# couleur : #3B82F6
+# icone :
+#   ................
+#   ................
+#   ..##........##..
+#   ..##........##..
+#   ..##........##..
+#   ..##........##..
+#   ..############..
+#   ..############..
+#   ..##........##..
+#   ..##........##..
+#   ..##........##..
+#   ..##...##...##..
+#   ..##...##...##..
+#   ................
+#   ................
+#   ................
+
+t = 0
+appuis = store_get(0)
+
+def update(dt):
+    global t, appuis
+    t += dt
+    if key_pressed(OK) or key_pressed(EXE):
+        appuis += 1
+        store_set(0, appuis)
+
+    background()
+    glass(40, 44, 240, 152)
+    # Un disque qui « respire », et un satellite qui tourne autour.
+    r = 18 + 5 * sin(t / 300)
+    circle(160, 88, r, ACCENT)
+    angle = t / 500
+    circle(160 + 34 * cos(angle), 88 + 34 * sin(angle), 5, TEXT)
+    text_center("Bonjour !", 160, 124, 3, TEXT)
+    if appuis == 0:
+        message = "Appuyez sur OK"
+    elif appuis == 1:
+        message = "OK pressé 1 fois"
+    else:
+        message = "OK pressé " + str(appuis) + " fois"
+    text_center(message, 160, 160, 1, TEXT_DIM)
+    text_center("Retour : quitter", 160, 216, 1, TEXT_DIM)

@@ -1,0 +1,171 @@
+# Casse-briques mini — un petit jeu complet en LiteScript.
+# ← → : déplacer la raquette · OK : lancer la balle · Retour : pause / quitter.
+# Le record est sauvegardé (case 0).
+#
+# nom : Casse-briques
+# description : Cassez toutes les briques !
+# couleur : #F97316
+# icone :
+#   ................
+#   .###.###.###.##.
+#   .###.###.###.##.
+#   ................
+#   .##.###.###.###.
+#   .##.###.###.###.
+#   ................
+#   ................
+#   ........##......
+#   ........##......
+#   ................
+#   ................
+#   ................
+#   .....######.....
+#   .....######.....
+#   ................
+
+COLONNES = 8
+LIGNES = 4
+LB = 36          # largeur d'une brique
+HB = 13          # hauteur d'une brique
+HAUT = 40        # haut du mur de briques
+GAUCHE = 160 - COLONNES * LB // 2
+COULEURS = [RED, ORANGE, YELLOW, GREEN]
+
+briques = []
+restantes = 0
+raquette = 160.0
+bx = 160.0
+by = 212.0
+vx = 0.0
+vy = 0.0
+collee = True
+score = 0
+vies = 3
+record = store_get(0)
+fin = ""
+pause = False
+
+def nouvelle_partie():
+    global briques, restantes, score, vies, fin
+    briques = [1] * (COLONNES * LIGNES)
+    restantes = COLONNES * LIGNES
+    score = 0
+    vies = 3
+    fin = ""
+    replacer_balle()
+
+def replacer_balle():
+    global collee, vx, vy
+    collee = True
+    vx = 0.0
+    vy = 0.0
+
+# Retour met en pause ; un second Retour quitte.
+def on_back():
+    global pause
+    if pause or collee:
+        return False
+    pause = True
+    return True
+
+def casser(x, y):
+    global restantes, score, record, fin
+    c = int((x - GAUCHE) // LB)
+    l = int((y - HAUT) // HB)
+    if c < 0 or c >= COLONNES or l < 0 or l >= LIGNES:
+        return False
+    i = l * COLONNES + c
+    if briques[i] == 0:
+        return False
+    briques[i] = 0
+    restantes -= 1
+    score += 10 * (LIGNES - l)
+    if score > record:
+        record = score
+        store_set(0, record)
+    if restantes == 0:
+        fin = "Gagné !"
+    return True
+
+def update(dt):
+    global raquette, bx, by, vx, vy, collee, vies, fin, pause
+    s = dt / 1000
+    if fin != "":
+        if key_pressed(OK) or key_pressed(EXE):
+            nouvelle_partie()
+        dessiner()
+        return
+    if pause:
+        if key_pressed(OK) or key_pressed(EXE):
+            pause = False
+        dessiner()
+        return
+
+    if key_down(LEFT):
+        raquette -= 280 * s
+    if key_down(RIGHT):
+        raquette += 280 * s
+    raquette = max(28, min(292, raquette))
+
+    if collee:
+        bx = raquette
+        by = 212
+        if key_pressed(OK) or key_pressed(EXE):
+            collee = False
+            vx = 100.0 if random(0, 1) == 1 else -100.0
+            vy = -190.0
+    else:
+        bx += vx * s
+        by += vy * s
+        # Murs.
+        if bx < 4:
+            bx = 4
+            vx = abs(vx)
+        if bx > 316:
+            bx = 316
+            vx = -abs(vx)
+        if by < 4:
+            by = 4
+            vy = abs(vy)
+        # Raquette : l'angle dépend de l'endroit touché.
+        if vy > 0 and by >= 214 and by <= 226 and abs(bx - raquette) <= 30:
+            vy = -abs(vy) - 4
+            vx = (bx - raquette) * 7
+        # Briques : on regarde le bord de la balle dans le sens du mouvement.
+        if casser(bx, by + (4 if vy > 0 else -4)):
+            vy = -vy
+        elif casser(bx + (4 if vx > 0 else -4), by):
+            vx = -vx
+        # Balle perdue.
+        if by > 244:
+            vies -= 1
+            if vies == 0:
+                fin = "Perdu !"
+            replacer_balle()
+    dessiner()
+
+def dessiner():
+    background()
+    for l in range(LIGNES):
+        for c in range(COLONNES):
+            if briques[l * COLONNES + c]:
+                round_rect(GAUCHE + c * LB + 1, HAUT + l * HB + 1, LB - 2, HB - 2, 3, COULEURS[l])
+    round_rect(raquette - 26, 220, 52, 7, 3, ACCENT)
+    circle(bx, by, 4, WHITE)
+    text("Score " + str(score), 8, 10, 1, TEXT)
+    text_center("Record " + str(record), 160, 10, 1, TEXT_DIM)
+    for v in range(vies):
+        circle(308 - v * 12, 13, 4, ACCENT)
+    if collee and fin == "":
+        text_center("OK : lancer la balle", 160, 160, 1, TEXT_DIM)
+    if pause:
+        glass(40, 84, 240, 72)
+        text_center("Pause", 160, 98, 3, TEXT)
+        text_center("OK : reprendre · Retour : quitter", 160, 134, 1, TEXT_DIM)
+    if fin != "":
+        glass(60, 80, 200, 80)
+        text_center(fin, 160, 96, 3, TEXT)
+        text_center("OK : rejouer", 160, 136, 1, TEXT_DIM)
+
+nouvelle_partie()
+dessiner()

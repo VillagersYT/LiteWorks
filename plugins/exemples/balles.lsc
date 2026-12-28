@@ -1,0 +1,74 @@
+# Balles rebondissantes — démonstration de physique simple et de listes.
+# OK : ajouter une balle · Suppr : tout effacer · ↑ ↓ : gravité · Retour : quitter.
+#
+# nom : Balles
+# description : Des balles qui rebondissent
+# couleur : #A855F7
+# icone :
+#   ................
+#   ..........##....
+#   .........####...
+#   .........####...
+#   ..........##....
+#   ....##..........
+#   ...####.........
+#   ...####.........
+#   ....##.....##...
+#   ..........####..
+#   ..........####..
+#   ...........##...
+#   ................
+#   ################
+#   ################
+#   ................
+
+balles = []          # chaque balle : [x, y, vx, vy, rayon, couleur]
+gravite = 600
+COULEURS = [RED, ORANGE, YELLOW, GREEN, CYAN, BLUE, PURPLE, PINK]
+
+def ajouter():
+    if len(balles) >= 20:
+        balles.pop(0)
+    r = random(6, 14)
+    balles.append([float(random(20, 300)), 30.0, float(random(-150, 150)), 0.0, r, COULEURS[random(0, 7)]])
+
+def update(dt):
+    global balles, gravite
+    s = dt / 1000
+    if key_pressed(OK) or key_pressed(EXE):
+        ajouter()
+    if key_pressed(K_BACKSPACE):
+        balles = []
+    if key_pressed(UP):
+        gravite = max(0, gravite - 200)
+    if key_pressed(DOWN):
+        gravite = min(2000, gravite + 200)
+    for b in balles:
+        b[3] += gravite * s
+        b[0] += b[2] * s
+        b[1] += b[3] * s
+        r = b[4]
+        if b[1] > 226 - r:
+            b[1] = 226 - r
+            b[3] = -b[3] * 0.82
+            b[2] *= 0.98
+        if b[0] < r:
+            b[0] = r
+            b[2] = abs(b[2])
+        if b[0] > 320 - r:
+            b[0] = 320 - r
+            b[2] = -abs(b[2])
+    dessiner()
+
+def dessiner():
+    background()
+    rect(0, 226, 320, 14, SURFACE)
+    for b in balles:
+        circle(b[0], b[1], b[4], b[5])
+    text(str(len(balles)) + " balle" + ("s" if len(balles) > 1 else ""), 8, 8, 1, TEXT)
+    text("gravité " + str(gravite), 312 - text_width("gravité " + str(gravite)), 8, 1, TEXT_DIM)
+    if len(balles) == 0:
+        text_center("OK : ajouter une balle", 160, 110, 1, TEXT_DIM)
+
+ajouter()
+dessiner()

@@ -1,0 +1,61 @@
+# nom : Mon plugin
+# description : Un point de depart a modifier
+# couleur : #22C55E
+# id : mon-plugin
+# icone :
+#   ................
+#   ....########....
+#   ..##........##..
+#   .#....####....#.
+#   .#...#....#...#.
+#   .#...#....#...#.
+#   .#....####....#.
+#   ..##........##..
+#   ....########....
+#   ................
+
+# ------------------------------------------------------------------
+# Initialisation : ce code hors des fonctions s'execute UNE FOIS au
+# lancement du plugin. Declare ici tes variables de depart.
+# ------------------------------------------------------------------
+t = 0
+appuis = 0
+# record = store_get(0)   # decommente pour garder une valeur entre deux sessions (cases 0 a 7)
+
+
+# ------------------------------------------------------------------
+# update(dt) : appelee a CHAQUE image (~60 fois par seconde).
+# dt = millisecondes ecoulees depuis l'image precedente.
+# ------------------------------------------------------------------
+def update(dt):
+    global t, appuis
+    t += dt
+
+    # --- Clavier ---
+    # key_pressed(touche) : vrai une seule fois, au moment de l'appui.
+    # key_down(touche)    : vrai tant que la touche reste enfoncee.
+    # Touches : LEFT RIGHT UP DOWN  OK EXE BACK  K0..K9  (voir litescript.md)
+    if key_pressed(OK):
+        appuis += 1
+
+    # --- Dessin : toujours du fond vers le premier plan ---
+    background()                        # le fond du theme de l'utilisateur
+    glass(40, 70, 240, 100)             # un panneau de verre depoli
+    text_center("Mon plugin", 160, 95, 3, TEXT)
+    text_center("OK presse " + str(appuis) + " fois", 160, 140, 2, ACCENT)
+    text_center("Retour : quitter", 160, 214, 1, TEXT_DIM)
+
+
+# ------------------------------------------------------------------
+# Retour ferme le plugin tout seul. Pour le gerer toi-meme (menu,
+# pause...), decommente ceci : renvoie True pour rester ouvert.
+# ------------------------------------------------------------------
+# def on_back():
+#     return True
+
+
+# Dessine la premiere image avant le tout premier update
+# (sinon l'ecran reste vide une fraction de seconde).
+background()
+glass(40, 70, 240, 100)
+text_center("Mon plugin", 160, 110, 3, TEXT)

@@ -1,0 +1,89 @@
+# Dé — un outil : lance 1 à 3 dés à six faces.
+# OK ou EXE : lancer · ↑ ↓ : nombre de dés · Retour : quitter.
+# Le nombre total de lancers est sauvegardé (case 0).
+#
+# nom : Dé
+# description : Lancez 1 à 3 dés
+# couleur : #22C55E
+# icone :
+#   ................
+#   .##############.
+#   .#............#.
+#   .#.##......##.#.
+#   .#.##......##.#.
+#   .#............#.
+#   .#............#.
+#   .#.....##.....#.
+#   .#.....##.....#.
+#   .#............#.
+#   .#............#.
+#   .#.##......##.#.
+#   .#.##......##.#.
+#   .#............#.
+#   .##############.
+#   ................
+
+# Position des points de chaque face (-1, 0 ou 1 en x et en y).
+POINTS = [
+    [],
+    [[0, 0]],
+    [[-1, -1], [1, 1]],
+    [[-1, -1], [0, 0], [1, 1]],
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]],
+    [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]],
+    [[-1, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [1, 1]],
+]
+
+nb = 2
+valeurs = [6, 6, 6]
+roule = 0        # temps restant de l'animation, en ms
+prochain = 0     # prochain changement de face pendant l'animation
+lancers = store_get(0)
+
+def face(cx, cy, v, secoue):
+    # Pendant le lancer, le dé tremble un peu.
+    dx = random(-3, 3) if secoue else 0
+    dy = random(-3, 3) if secoue else 0
+    round_rect(cx - 36 + dx, cy - 36 + dy, 72, 72, 14, WHITE)
+    for pt in POINTS[v]:
+        circle(cx + dx + pt[0] * 20, cy + dy + pt[1] * 20, 7, rgb(30, 41, 59))
+
+def update(dt):
+    global nb, roule, prochain, lancers
+    if roule <= 0:
+        if key_pressed(UP) and nb < 3:
+            nb += 1
+        if key_pressed(DOWN) and nb > 1:
+            nb -= 1
+        if key_pressed(OK) or key_pressed(EXE):
+            roule = 700
+            prochain = 0
+            lancers += 1
+            store_set(0, lancers)
+    else:
+        roule -= dt
+        prochain -= dt
+        if prochain <= 0:
+            prochain = 70
+            for i in range(nb):
+                valeurs[i] = random(1, 6)
+    dessiner()
+
+def dessiner():
+    background()
+    text("Dé", 18, 14, 2, TEXT)
+    compte = str(lancers) + (" lancers" if lancers > 1 else " lancer")
+    text(compte, 302 - text_width(compte), 20, 1, TEXT_DIM)
+    glass(16, 50, 288, 120)
+    x0 = 160 - (nb - 1) * 48
+    total = 0
+    for i in range(nb):
+        face(x0 + i * 96, 110, valeurs[i], roule > 0)
+        total += valeurs[i]
+    if roule > 0:
+        text_center("...", 160, 182, 2, TEXT_DIM)
+    elif nb > 1:
+        text_center("Total : " + str(total), 160, 182, 2, ACCENT)
+    text_center("OK : lancer   ↑ ↓ : " + str(nb) + " dé" + ("s" if nb > 1 else ""), 160, 214, 1, TEXT_DIM)
+
+dessiner()
