@@ -11,7 +11,7 @@ rm -f ./*.bmp storage.bin
 export SDL_VIDEODRIVER=offscreen LW_THEMES=../themes.bin LW_STORAGE=storage.bin
 run() { LW_SCRIPT="$1" timeout 400 ../sim/liteworks | grep -E "Capture" || true; }
 
-# Accueil : 7e tuile = Mini-jeux (après Maths, Python et Bloc-notes). Dans un dossier, le curseur part du 1er
+# Accueil : 5e tuile = Mini-jeux (après Maths, Temps, Python et Outils). Dans un dossier, le curseur part du 1er
 # élément : → (n - 1) fois puis OK ouvre le n-ième.
 # open <sous-dossier> <rang du jeu> → S = étapes jusqu'au menu du jeu, T = temps atteint.
 open() {

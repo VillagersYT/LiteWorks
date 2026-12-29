@@ -28,9 +28,10 @@ const NwaLink = require("../web/js/lib/nwalink.js");
 const LiteworksFile = require("../web/js/lib/liteworks-file.js");
 
 // Section THEM de themes/ (LWT2, image BC1).
-// Avant la compression (ancien pack-themes.js, LWT1, 307320 octets) :
-const OLD_APOTHICAIRE_SHA256 = "3839bfceb23e7bde804c0722d27b16c533e7a28d0e6b9f70321f8101002a1799";
-const APOTHICAIRE_SHA256 = "24ee04575d2901705e1e946b24896026dacb831675fd2907eeb3ee0c17296c2b";
+// Avant la compression (ancien pack-themes.js, LWT1, 307320 octets par image) :
+const OLD_THEMES_RAW_SHA256 = "fa0857068c3edb54677f0cfadc05b1d2c5f9b47fa4cd52598cf42b0834aaec52";
+const THEMES_SHA256 = "4c550ca3aa4d87d1585f292dc6ad6fc1aaa7a25803e56e52bd2b7d56c52e6985";
+const APOTHICAIRE_SHA256 = "1a61d6d689e3ab6d936fd3108ffc2e2c04f3cd20c8cc2e83c317b6a2f7c8099e";
 // Image tramée RGB565 de themes/apothicaire (inchangée depuis l'ancien packer).
 const APOTHICAIRE_565_SHA256 = "80d4092703a42502e3304e16cce2fff28bdee2ceee78105a041ae42e9c5b0006";
 
@@ -215,9 +216,9 @@ function testPackers() {
   eq(sha(image), APOTHICAIRE_565_SHA256, "SHA-256 de l'image tramée (inchangée)");
   const browserImage = browser.Image565.ditherRgb565(rgb);
   ok(same(browserImage, image), "tramage : navigateur = Node");
-  const browserThem = browser.Lwpk.buildThemes(entries.map((e) => ({ ...e, image: browserImage }))).bytes;
+  const browserThem = browser.Lwpk.buildThemes(entries.map((e) => (e.image ? { ...e, image: browserImage } : e))).bytes;
   ok(same(browserThem, pk.sections.THEM), "section THEM : navigateur = Node");
-  eq(sha(pk.sections.THEM), APOTHICAIRE_SHA256, "SHA-256 de la section THEM");
+  eq(sha(pk.sections.THEM), THEMES_SHA256, "SHA-256 de la section THEM");
   // Images brutes (LW_IMAGE_FORMAT=brut) : mêmes tables et pixels que l'ancien
   // LWT1 (reconstruit : magique LWT1, entrées de 24 octets).
   const raw = Lwpk.buildThemes(entries, { raw: true }).bytes, rt = Lwpk.readThemes(raw);
@@ -234,7 +235,7 @@ function testPackers() {
     parts.push(im.data);
     off += im.data.length;
   });
-  eq(sha(Buffer.concat(parts.map((x) => Buffer.from(x)))), OLD_APOTHICAIRE_SHA256, "images brutes : identiques à l'ancien LWT1");
+  eq(sha(Buffer.concat(parts.map((x) => Buffer.from(x)))), OLD_THEMES_RAW_SHA256, "images brutes : identiques à l'ancien LWT1");
   const current = path.join(ROOT, "output", "themes.bin");
   if (fs.existsSync(current)) {
     const cur = Lwpk.readPackage(new Uint8Array(fs.readFileSync(current)));

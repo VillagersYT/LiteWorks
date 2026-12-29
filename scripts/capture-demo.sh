@@ -9,27 +9,23 @@ cd output/shots
 rm -f ./*.bmp ./*.png storage.bin
 export LW_STORAGE=storage.bin LW_EXTENSIONS=31 LW_FLAT_HOME=1
 
-# Toutes les extensions activées (LW_EXTENSIONS=31 LW_FLAT_HOME=1) : Horloge, Snake,
-# Chronomètre, Minuteur, Compte à rebours, Paramètres, Quitter. Heure simulée : 10:09:30.
+# Extensions activées (LW_EXTENSIONS=31 LW_FLAT_HOME=1) : Maths, Temps, Snake,
+# Échecs, Puissance 4, Paramètres, Quitter.
 S="1500:shot:01-accueil.bmp"
-S+=" 1600:ok 2600:shot:02-horloge.bmp 2700:back"
-# Paramètres (touche 6 deux fois) > Affichage de l'heure : styles et police avec aperçu.
-S+=" 3300:6 4300:6 5100:shot:03-parametres.bmp"
-for i in $(seq 0 11); do S+=" $((5200 + i * 100)):down"; done
-S+=" 6400:ok 6900:shot:04-affichage.bmp"
-S+=" 7000:right 7500:shot:05-analogique.bmp 7600:right 8100:shot:06-lettres.bmp"
-S+=" 8200:right 8300:down 8400:right 8800:shot:07-police-lisse.bmp 8900:back 9100:back"
-# Snake (touche 2 deux fois) : menu, compte à rebours, partie, mort contre le mur, fin.
-S+=" 9700:2 10900:2 11700:shot:08-snake-menu.bmp 11800:ok 12400:shot:09-snake-decompte.bmp"
-S+=" 13500:down 14050:shot:10-snake-jeu.bmp 14800:shot:11-snake-mort.bmp 15800:shot:12-snake-fin.bmp"
-S+=" 15900:back 16000:back"
-# Paramètres > Thèmes : liste, éditeur, couleur, flou.
-S+=" 16600:6 17800:6 18500:ok 19300:shot:13-themes.bmp 19400:right 20100:shot:14-editeur.bmp"
-S+=" 20200:down 20300:down 20400:ok 20500:right 20600:right 20700:right 21100:shot:15-couleur.bmp"
-S+=" 21200:back 21300:down 21400:down 21500:down 21600:right 21700:right 21800:right 22300:shot:16-flou.bmp"
-S+=" 22400:back 22500:back 22800:back"
-# Tuile Quitter : confirmation, puis sortie.
-S+=" 23400:right 23500:ok 24000:shot:17-quitter.bmp 24100:right 24400:shot:18-quitter-choix.bmp"
-S+=" 24500:ok 25500:shot:19-ne-doit-pas-exister.bmp 25600:quit"
+# App Temps (touche 2 deux fois) > menu, Minuteur, retour à l'accueil.
+S+=" 1600:2 2500:2 3300:shot:02-temps-menu.bmp 3400:ok 4200:shot:03-minuteur.bmp 4300:back 4450:back"
+# Paramètres (touche 6 deux fois) > Thèmes : liste, éditeur, couleur, flou.
+S+=" 5000:6 6000:6 6800:shot:04-parametres.bmp 6900:ok 7600:shot:05-themes.bmp"
+S+=" 7700:right 8400:shot:06-editeur.bmp"
+S+=" 8500:down 8600:down 8700:ok 8800:right 8900:right 9000:right 9400:shot:07-couleur.bmp"
+S+=" 9500:back 9600:down 9700:down 9800:down 9900:right 10000:right 10050:right 10450:shot:08-flou.bmp"
+S+=" 10550:back 10650:back 11000:back"
+# Snake (touche 3 deux fois) : menu, compte à rebours, partie, mort contre le mur, fin.
+S+=" 11500:3 12700:3 13500:shot:09-snake-menu.bmp 13600:ok 14200:shot:10-snake-decompte.bmp"
+S+=" 15300:down 15850:shot:11-snake-jeu.bmp 16600:shot:12-snake-mort.bmp 17600:shot:13-snake-fin.bmp"
+S+=" 17700:back 17800:back"
+# Tuile Quitter (4 à droite depuis Snake) : confirmation, puis sortie.
+S+=" 18500:right 18600:right 18700:right 18800:right 18950:ok 19450:shot:14-quitter.bmp"
+S+=" 19550:right 19850:shot:15-quitter-choix.bmp 19950:ok 20950:shot:16-ne-doit-pas-exister.bmp 21000:quit"
 
 SDL_VIDEODRIVER=offscreen LW_THEMES=../themes.bin LW_SCRIPT="$S" timeout 400 ../sim/liteworks

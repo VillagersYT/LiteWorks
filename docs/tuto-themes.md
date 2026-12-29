@@ -138,7 +138,7 @@ LiteWorks). Il combine image, voile, verre teinté et police lisse :
 # Thème LiteWorks : Les Carnets de l'apothicaire
 nom = Apothicaire
 image = fond.jpg
-par_defaut = oui
+par_defaut = non
 
 # Voile du dégradé posé sur l'image (0 = image brute)
 voile = 18

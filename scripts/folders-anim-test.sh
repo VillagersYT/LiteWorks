@@ -8,7 +8,7 @@ make sim -j8 >/dev/null
 OUT=output/folders-anim-test
 mkdir -p "$OUT" && cd "$OUT" && rm -f ./*.bmp storage.bin
 export SDL_VIDEODRIVER=offscreen LW_THEMES=../themes.bin LW_STORAGE=storage.bin
-# Accueil : Chrono, Minuteur, Compte, Maths, Python, Bloc-notes, Mini-jeux (7e tuile).
+# Accueil : Maths, Temps, Python, Outils, Mini-jeux (5e tuile).
 S="1500:5 2500:5 3300:shot:01-mini-jeux.bmp"
 S+=" 3400:right 3480:shot:02-glisse.bmp 3800:shot:03-glisse-fin.bmp"
 S+=" 3900:ok 4030:shot:04-zoom-sous-dossier.bmp 4200:shot:05-zoom-fin.bmp 4800:shot:06-sous-dossier.bmp"

@@ -20,7 +20,7 @@ key() { for k in "$@"; do S+=" $T:$k"; T=$((T + 130)); done; }
 word() { local w=$1; for ((i = 0; i < ${#w}; i++)); do local ch="${w:$i:1}"; key "${K["$ch"]}"; done; }
 shot() { S+=" $T:shot:$1.bmp"; T=$((T + 100)); }
 
-# Accueil : Minuteur, Maths, Python, Outils (4) ; Bloc-notes = 1re app d'Outils.
+# Accueil : Maths, Temps, Python, Outils (4) ; Bloc-notes = 1re app d'Outils.
 T=1500; key 4; T=2500; key 4; T=3500; key ok; T=4700; shot 01-liste-vide
 key ok; T=$((T + 400)); shot 02-note-vide
 word "liste de courses"; shot 03-titre

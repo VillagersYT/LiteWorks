@@ -33,8 +33,9 @@ struct HomeLayout {
   char magic[4] = {'L', 'W', 'H', '1'};
   // 1 : jeux rangés à la racine de « Mini-jeux » ; 2 : chaque jeu dans un
   // sous-dossier ; 3 : « Outils » avant « Mini-jeux », Bloc-notes dans Outils ;
-  // 4 : Chronomètre et Compte à rebours dans Outils
-  // (migrations faites une fois par Shell::syncLayout).
+  // 4 : anciens utilitaires dans Outils ; 5 : app Temps unique à la place des
+  // 4 apps de temps, Maths en 1re tuile et Temps juste après (migrations
+  // faites une fois par Shell::syncLayout).
   uint32_t version = 2;
   int32_t valid = 0;  // 0 : jamais construite (disposition par défaut)
   int32_t count = 0;

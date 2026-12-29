@@ -149,8 +149,6 @@ bool usbPlugged() {
 
 bool batteryCharging() { return s_battery && svcBatteryCharging(); }
 
-bool wallClockMs(int64_t&) { return false; }  // pas d'horloge temps réel dans EADK
-
 int forcedExtensions() { return -1; }
 uint64_t extraExtensions() { return 0; }
 bool flatHome() { return false; }

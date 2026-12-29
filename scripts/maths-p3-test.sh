@@ -18,7 +18,7 @@ w() { T=$((T + $1)); }
 shot() { S+=" $T:shot:$1.bmp"; T=$((T + 100)); }
 # Outil n° n du menu Maths (Arithmétique 12, Complexes 13, Matrices 14).
 # Menu Maths : 1re entrée = Console (style KhiCAS), d'où le premier « bas ».
-tool() { k 2; w 800; k 2; w 900; k down; for _ in $(seq 1 "$1"); do k down; done; k ok; w 400; }
+tool() { k 1; w 800; k 1; w 900; k down; for _ in $(seq 1 "$1"); do k down; done; k ok; w 400; }
 # pal éditeur entrée taille : boîte à outils, entrée choisie (le choix est
 # mémorisé par case de saisie : position courante dans la variable `éditeur`).
 pal() {

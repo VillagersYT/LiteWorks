@@ -9,7 +9,6 @@
 #include "apps/g2048_app.h"
 #include "apps/mines_app.h"
 #include "apps/minigames/hub_app.h"
-#include "apps/clock_app.h"
 #include "apps/exit_app.h"
 #include "apps/maths_app.h"
 #include "apps/notes_app.h"
@@ -18,7 +17,7 @@
 #include "apps/settings_app.h"
 #include "apps/snake_app.h"
 #include "apps/themes_app.h"
-#include "apps/utility_apps.h"
+#include "apps/time_app.h"
 #include "core/input.h"
 #include "core/renderer.h"
 #include "platform/platform.h"
@@ -39,9 +38,10 @@ int main(int, char*[]) {
   platform::init();
 
   // Apps installées, dans l'ordre du carrousel. Les kExtensions premières
-  // s'activent / se désactivent dans Paramètres > Extensions (l'Horloge en
-  // tête, désactivée par défaut). Thèmes et À propos s'ouvrent depuis
-  // Paramètres ; « Quitter » est la seule sortie de LiteWorks.
+  // s'activent / se désactivent dans Paramètres > Extensions (Maths en tête,
+  // puis Temps qui regroupe minuteur et chronomètre). Thèmes et À propos
+  // s'ouvrent depuis Paramètres ; « Quitter »
+  // est la seule sortie de LiteWorks.
   App* themes = construct<ThemesApp>();
   App* about = construct<AboutApp>();
   // Emplacements des plugins script (données externes, section PLUG) : un
@@ -63,11 +63,12 @@ int main(int, char*[]) {
   App* python = new (arenaTiles[2]) ArenaApp(PythonApp::kTile);
   App* notes = new (arenaTiles[3]) ArenaApp(NotesApp::kTile);
   App* cards = new (arenaTiles[4]) ArenaApp(FlashcardsApp::kTile);
-  App* const apps[] = {construct<ClockApp>(),     construct<SnakeApp>(),
-                       construct<StopwatchApp>(), construct<TimerApp>(),
-                       construct<CountdownApp>(), maths,
-                       chess,                     construct<Connect4App>(),
-                       construct<G2048App>(),     construct<MinesApp>(),
+  // Ordre du carrousel : Maths en tête, Temps (minuteur, chronomètre), puis
+  // les jeux, Python et les autres outils.
+  App* const apps[] = {maths,                     construct<TimeApp>(),
+                       construct<SnakeApp>(),     chess,
+                       construct<Connect4App>(),  construct<G2048App>(),
+                       construct<MinesApp>(),
                        mini[0], mini[1], mini[2], mini[3], mini[4],
                        mini[5], mini[6], mini[7], mini[8], mini[9],
                        mini[10], mini[11], mini[12], mini[13], mini[14],
@@ -79,7 +80,8 @@ int main(int, char*[]) {
                        plugins[4],                plugins[5],
                        plugins[6],                plugins[7],
                        construct<SettingsApp>(themes, about), construct<ExitApp>()};
-  static_assert(Shell::kMaxExtensions == 30 + Package::kMaxPlugins, "emplacements des extensions");
+  static_assert(Shell::kMaxExtensions == Shell::kBuiltinExtensions + Package::kMaxPlugins,
+                "emplacements des extensions");
   static_assert(Package::kBuiltinCount == Shell::kBuiltinExtensions, "extensions intégrées");
 
   Shell& shell = *construct<Shell>(apps, (int)(sizeof(apps) / sizeof(apps[0])), Shell::kMaxExtensions);

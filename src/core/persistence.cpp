@@ -13,9 +13,14 @@ static const char kFileName[] = "liteworks.sav";
 static const char kGamesFileName[] = "lwgames.sav";
 static const char kLayoutFileName[] = "lwhome.sav";
 static constexpr uint32_t kVersion = 1;
+// Disposition du masque des extensions dans SaveData::extLayout :
+// 100 + nombre d'intégrées pour la disposition actuelle ; en dessous, ancienne
+// disposition (jusqu'à 30 intégrées, avec Horloge, Minuteur, Chronomètre et
+// Compte à rebours séparés).
+static constexpr int kExtLayoutCurrent = 100;
 static constexpr float kCheckPeriodMs = 1000.0f;   // recherche de changements
-static constexpr float kTimeSavePeriodMs = 60000.0f;  // l'heure, une fois par minute
-// Partie comparée pour décider d'une réécriture (tout sauf l'en-tête et l'heure).
+// Partie comparée pour décider d'une réécriture (tout sauf l'en-tête et
+// l'ancien horodatage).
 static constexpr size_t kComparedOffset = offsetof(SaveData, snake);
 static constexpr size_t kComparedEnd = offsetof(SaveData, bootMillis);
 // Deuxième partie comparée : les ajouts placés après bootMillis.
@@ -64,14 +69,9 @@ void Persistence::snapshot(Shell& shell, SaveData& out) const {
   out = SaveData{};  // tout à zéro (la structure n'a pas d'octets de remplissage)
   memcpy(out.magic, "LWS1", 4);
   out.version = kVersion;
-  int64_t now = shell.clock().epochMs();
-  out.timeLow = (uint32_t)(now & 0xFFFFFFFF);
-  out.timeHigh = (uint32_t)((uint64_t)now >> 32);
   out.snake = shell.snakePrefs();
-  out.clock = shell.clockSettings();
   out.powerMode = shell.powerMode();
   out.power = m_power;
-  out.timeStale = shell.clock().stale() ? 1 : 0;
   out.bootMillis = platform::millis();
   out.uiValid = 1;
   out.ui = shell.uiSettings();
@@ -80,14 +80,11 @@ void Persistence::snapshot(Shell& shell, SaveData& out) const {
   out.extValid = 1;
   out.extensions = (uint32_t)shell.extensionMask();
   out.extensionsHigh = (uint32_t)(shell.extensionMask() >> 32);
-  out.extLayout = Shell::kBuiltinExtensions;
+  out.extLayout = kExtLayoutCurrent + Shell::kBuiltinExtensions;
   out.setupDone = shell.setupDone();
   out.wake = m_wake;
   out.saverValid = 1;
   out.saver = shell.saverSettings();
-  out.countdownLow = shell.countdownSettings().targetLow;
-  out.countdownHigh = shell.countdownSettings().targetHigh;
-  out.countdownLabel = shell.countdownSettings().label;
   out.pluginValid = 1;
   for (int p = 0; p < 8; p++) {
     for (int k = 0; k < Shell::kPluginSlots && k < 8; k++) out.pluginStore[p][k] = shell.pluginStore(p)[k];
@@ -106,7 +103,6 @@ void Persistence::snapshot(Shell& shell, SaveData& out) const {
 
 void Persistence::apply(Shell& shell, const SaveData& data) {
   shell.snakePrefs() = data.snake;
-  shell.clockSettings() = data.clock;
   shell.powerMode() = clamp((int)data.powerMode, 0, 1);
   if (data.uiValid) shell.uiSettings() = data.ui;
   shell.setupDone() = data.setupDone;
@@ -115,26 +111,55 @@ void Persistence::apply(Shell& shell, const SaveData& data) {
     ScreenSaverSettings& s = shell.saverSettings();
     s = data.saver;
     s.delay = clamp(s.delay, 0, kSaverDelayCount - 1);
-    s.style = clamp(s.style, 0, 2);
+    if (s.style != 0 && s.style != 1) s.style = 0;  // ancien style Horloge : Logo
     s.brightness = clamp(s.brightness, 0, 100);
     s.offAfter = clamp(s.offAfter, 0, kSaverOffCount - 1);
   }
   if (data.extValid) {
     // Masque sur 64 bits (bits 32-63 absents des sauvegardes d'avant 26 intégrées).
     uint64_t mask = data.extensions;
-    int old = data.extLayout > 0 ? data.extLayout : 6;
-    if (old >= 26) mask |= (uint64_t)data.extensionsHigh << 32;
-    if (old < Shell::kBuiltinExtensions) {
-      // Nouvelles extensions intégrées (jeux) : activées, plugins décalés.
-      uint64_t low = mask & ((1ull << old) - 1);
-      uint64_t plugins = (mask >> old) & ((1ull << Package::kMaxPlugins) - 1);
-      uint64_t added = ((1ull << Shell::kBuiltinExtensions) - 1) & ~((1ull << old) - 1);
-      mask = low | added | (plugins << Shell::kBuiltinExtensions);
+    if (data.extLayout >= kExtLayoutCurrent) {
+      // Disposition actuelle : bits 32-63 dans extensionsHigh.
+      mask |= (uint64_t)data.extensionsHigh << 32;
+    } else {
+      // Ancienne disposition (jusqu'à 30 intégrées) : la reconstruire, puis
+      // la convertir vers la nouvelle (27 intégrées : Maths en tête, app
+      // Temps unique à la place du Minuteur et du Chronomètre, les autres
+      // dans le nouvel ordre).
+      constexpr int kLegacyCount = 30;
+      int old = data.extLayout > 0 ? data.extLayout : 6;
+      if (old >= 26) mask |= (uint64_t)data.extensionsHigh << 32;
+      if (old < kLegacyCount) {
+        // Nouvelles intégrées de l'époque (jeux, Python, Outils) : activées,
+        // plugins décalés.
+        uint64_t low = mask & ((1ull << old) - 1);
+        uint64_t plugins = (mask >> old) & ((1ull << Package::kMaxPlugins) - 1);
+        uint64_t added = ((1ull << kLegacyCount) - 1) & ~((1ull << old) - 1);
+        mask = low | added | (plugins << kLegacyCount);
+      }
+      uint64_t mapped = 0;
+      auto keep = [&](int from, int to) {
+        if ((mask >> from) & 1ull) mapped |= 1ull << to;
+      };
+      // Temps (nouveau bit 1) : activée si le Minuteur (bit 3) ou le
+      // Chronomètre (bit 2) l'était. Les anciens horloge (bit 0) et compte à
+      // rebours (bit 4) ont disparu.
+      if (mask & ((1ull << 2) | (1ull << 3))) mapped |= 1ull << Shell::kTimeExtension;
+      keep(5, 0);   // Maths
+      keep(26, 2);  // Python
+      keep(1, 3);   // Snake
+      keep(6, 4);   // Échecs
+      keep(7, 5);   // Puissance 4
+      keep(8, 6);   // 2048
+      keep(9, 7);   // Démineur
+      for (int i = 0; i < 16; i++) keep(10 + i, 8 + i);  // mini-jeux
+      keep(27, 24);                                        // Bloc-notes
+      keep(28, 25);                                        // Fiches
+      keep(29, 26);                                        // Convertisseur
+      for (int p = 0; p < Package::kMaxPlugins; p++) keep(kLegacyCount + p, Shell::kBuiltinExtensions + p);
+      mask = mapped;
     }
     shell.extensionMask() = mask;
-    shell.countdownSettings().targetLow = data.countdownLow;
-    shell.countdownSettings().targetHigh = data.countdownHigh;
-    shell.countdownSettings().label = data.countdownLabel;
   }
   if (data.pluginValid) {
     for (int p = 0; p < 8; p++) {
@@ -148,25 +173,12 @@ void Persistence::apply(Shell& shell, const SaveData& data) {
   if (m_probes & kProbeHomePending) m_probes = (m_probes & ~kProbeHomePending) | kProbeHomeBad;
   if (m_probes & kProbeBatteryPending) m_probes = (m_probes & ~kProbeBatteryPending) | kProbeBatteryBad;
 
-  // Sans horloge temps réel : dernière heure connue, plus le temps écoulé
-  // depuis selon le compteur du système (s'il n'a pas été remis à zéro par
-  // un redémarrage, auquel cas il est plus petit qu'à la sauvegarde).
-  int64_t saved = (int64_t)(((uint64_t)data.timeHigh << 32) | data.timeLow);
   uint32_t nowMillis = platform::millis();
-  bool caughtUp = data.bootMillis != 0 && nowMillis >= data.bootMillis;
-  if (caughtUp) saved += nowMillis - data.bootMillis;
-
   m_power = data.power;
   if (m_power.pending) {
     m_power.pending = 0;
     m_power.interrupted++;
     if (nowMillis < data.bootMillis) m_power.rebooted++;
-  }
-  Clock& clock = shell.clock();
-  if (!clock.hasWallClock()) {
-    if (saved > clock.epochMs()) clock.setEpochMs(saved);
-    // Fiable seulement si l'heure l'était et que le compteur a continué.
-    clock.setStale(data.timeStale != 0 || !caughtUp);
   }
 
   ThemeManager& themes = shell.themes();
@@ -201,7 +213,17 @@ void Persistence::loadGames(Shell& shell) {
   if (!data || length < sizeof(GameData)) return;
   GameData saved;
   memcpy(&saved, data, sizeof(GameData));
-  if (memcmp(saved.magic, "LWG1", 4) != 0 || saved.version != 1) return;
+  if (memcmp(saved.magic, "LWG1", 4) != 0) return;
+  if (saved.version == 1) {
+    // v2 : « 1 vie » ajouté aux choix de vies et « 3 points » à Pong, en tête
+    // des listes : décaler les anciens indices (0 = 3 vies -> 1, etc.).
+    saved.mini.breakoutLives = saved.mini.breakoutLives ? 2 : 1;
+    saved.mini2.asteroLives = saved.mini2.asteroLives ? 2 : 1;
+    saved.mini.pongPoints = clamp(saved.mini.pongPoints, 0, 2) + 1;
+    saved.version = 2;
+  } else if (saved.version != 2) {
+    return;
+  }
   // Sauvegarde d'avant les mini-jeux : leur partie est à zéro.
   if (!saved.mini.valid) saved.mini = MiniGamesData{};
   if (!saved.mini2.valid) saved.mini2 = MiniGames2Data{};
@@ -216,7 +238,7 @@ void Persistence::loadLayout(Shell& shell) {
   if (!data || length < sizeof(HomeLayout)) return;
   HomeLayout saved;
   memcpy(&saved, data, sizeof(HomeLayout));
-  if (memcmp(saved.magic, "LWH1", 4) != 0 || saved.version < 1 || saved.version > 4 || !saved.valid) return;
+  if (memcmp(saved.magic, "LWH1", 4) != 0 || saved.version < 1 || saved.version > 5 || !saved.valid) return;
   if (saved.count < 0 || saved.count > HomeLayout::kMaxNodes) return;
   shell.layout() = saved;
 }
@@ -269,18 +291,15 @@ bool Persistence::save(Shell& shell, bool force) {
   memcpy(target, &data, sizeof(SaveData));
   memset(target + sizeof(SaveData), 0, kRecordSize - sizeof(SaveData));
   platform::fileSpaceChanged();
-  m_sinceTimeSaveMs = 0;
   return true;
 }
 
 void Persistence::update(Shell& shell, uint32_t dtMs) {
   if (m_status != Status::Active) return;
   m_sinceCheckMs += (float)dtMs;
-  m_sinceTimeSaveMs += (float)dtMs;
   if (m_sinceCheckMs < kCheckPeriodMs) return;
   m_sinceCheckMs = 0;
-  // L'heure n'est réécrite chaque minute que si l'Horloge est activée.
-  save(shell, shell.clockEnabled() && m_sinceTimeSaveMs >= kTimeSavePeriodMs);
+  save(shell, false);
 }
 
 void Persistence::flush(Shell& shell) { save(shell, true); }

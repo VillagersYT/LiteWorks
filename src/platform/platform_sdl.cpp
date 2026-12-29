@@ -6,8 +6,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/time.h>
-#include <time.h>
 
 #include "core/keys.h"
 #include "platform/platform.h"
@@ -333,24 +331,6 @@ bool flatHome() { return getenv("LW_FLAT_HOME") != nullptr; }
 // seulement si LW_FIRSTRUN est défini (les anciens scénarios n'en tiennent
 // pas compte).
 bool firstRunAllowed() { return !scripted() || getenv("LW_FIRSTRUN") != nullptr; }
-
-bool wallClockMs(int64_t& localEpochMs) {
-  // LW_NO_WALLCLOCK=1 : se comporter comme la calculatrice (pas d'horloge).
-  if (getenv("LW_NO_WALLCLOCK")) return false;
-  // En mode script, heure fixe (mercredi 4 novembre 2026, 10:09:30) :
-  // captures reproductibles.
-  if (scripted()) {
-    localEpochMs = (int64_t)20761 * 86400000 + (10 * 3600 + 9 * 60 + 30) * 1000 + s_virtualMs;
-    return true;
-  }
-  struct timeval tv;
-  gettimeofday(&tv, nullptr);
-  time_t seconds = tv.tv_sec;
-  struct tm local;
-  localtime_r(&seconds, &local);
-  localEpochMs = ((int64_t)tv.tv_sec + local.tm_gmtoff) * 1000 + tv.tv_usec / 1000;
-  return true;
-}
 
 // Espace de fichiers simulé : 32 Ko au format de la calculatrice, dans le
 // fichier LW_STORAGE (sinon output/storage.bin), créé vide au besoin.

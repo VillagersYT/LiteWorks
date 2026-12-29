@@ -24,7 +24,6 @@ SRC = $(addprefix src/,\
   main.cpp \
   core/battery.cpp \
   core/canvas.cpp \
-  core/clock.cpp \
   core/font.cpp \
   core/home_layout.cpp \
   core/input.cpp \
@@ -44,7 +43,6 @@ SRC = $(addprefix src/,\
   script/vm.cpp \
   ui/backdrop.cpp \
   ui/chess_pieces.cpp \
-  ui/clock_face.cpp \
   ui/first_run.cpp \
   ui/folder_app.cpp \
   ui/home_organizer.cpp \
@@ -62,7 +60,7 @@ SRC = $(addprefix src/,\
   apps/g2048_app.cpp \
   apps/mines_app.cpp \
   games/chess.cpp \
-  apps/clock_app.cpp \
+  apps/time_app.cpp \
   apps/exit_app.cpp \
   apps/maths_app.cpp \
   apps/maths_console.cpp \
@@ -74,7 +72,6 @@ SRC = $(addprefix src/,\
   apps/settings_app.cpp \
   apps/snake_app.cpp \
   apps/themes_app.cpp \
-  apps/utility_apps.cpp \
   apps/maths_phase3_ui.cpp \
   apps/maths_phase4_ui.cpp \
 )

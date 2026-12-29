@@ -17,14 +17,15 @@
   const RAW_BYTES = 320 * 240 * 2;              // image brute RGB565
   const IMAGE_BYTES = Image565.BC1_BYTES;         // image compressée BC1 (format par défaut)
   const ENTRY_SIZE = 32;                          // entrée d'image LWT2
-  const BUILTINS = ["Horloge", "Snake", "Chronomètre", "Minuteur", "Compte à rebours", "Maths",
-                    "Échecs", "Puissance 4", "2048", "Démineur",
+  // Ordre des extensions intégrées = ordre de src/main.cpp (bit 0 = Maths,
+  // bit 1 = Temps : minuteur et chronomètre).
+  const BUILTINS = ["Maths", "Temps", "Snake", "Échecs", "Puissance 4", "2048", "Démineur",
                     "Sudoku", "Morpion", "Blocs", "Casse-briques", "Pong", "Envol", "Esquive",
                     "Solitaire", "Dames", "Bataille navale",
                     "Reversi", "Code secret", "Taquin", "Pendu", "Mémoire", "Astéro", "Python", "Bloc-notes",
                     "Fiches", "Convertisseur"];
   const ALL_BUILTINS = (1 << BUILTINS.length) - 1;
-  const DEFAULT_ENABLED = ALL_BUILTINS & ~1 & ~16; // toutes sauf l'Horloge et le Compte à rebours
+  const DEFAULT_ENABLED = ALL_BUILTINS; // toutes activées par défaut
 
   const utf8 = (s) => new TextEncoder().encode(String(s));
 

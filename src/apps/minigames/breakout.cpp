@@ -10,7 +10,8 @@ namespace lw {
 
 namespace {
 
-const char* const kLives[] = {"3 vies", "5 vies"};
+const char* const kLives[] = {"1 vie", "3 vies", "5 vies"};
+const int kLifeCounts[] = {1, 3, 5};
 const Rgb kRowColors[8] = {0xEF4444, 0xF97316, 0xFACC15, 0x22C55E, 0x14B8A6, 0x3B82F6, 0x8B5CF6, 0xEC4899};
 enum { kActPlay = 1 };
 
@@ -159,7 +160,7 @@ class BreakoutGame final : public MiniGame {
   void buildMenu() {
     int n = 0;
     m_items[n++] = SettingItem::button("Jouer", kActPlay);
-    m_items[n++] = SettingItem::choice("Vies", &m_data->breakoutLives, kLives, 2);
+    m_items[n++] = SettingItem::choice("Vies", &m_data->breakoutLives, kLives, 3);
     char* q = m_bestText;
     mgAppend(q, "Record : ");
     mgAppendInt(q, m_data->breakoutBest);
@@ -193,7 +194,9 @@ class BreakoutGame final : public MiniGame {
   }
 
   void newGame() {
-    m_lives = m_data->breakoutLives ? 5 : 3;
+    int livesIndex = clamp(m_data->breakoutLives, 0, 2);
+    m_lives = kLifeCounts[livesIndex];
+    m_singleLife = livesIndex == 0;
     m_score = 0;
     m_level = 0;
     m_record = false;
@@ -276,7 +279,7 @@ class BreakoutGame final : public MiniGame {
       if (caught) {
         if (b.kind == 0) m_wideMs = 12000;
         if (b.kind == 1) m_slowMs = 9000;
-        if (b.kind == 2) m_lives++;
+        if (b.kind == 2 && !m_singleLife) m_lives++;
         burst(b.x, b.y, 0xFFFF);
       }
       if (caught || b.y > 245) {
@@ -346,7 +349,7 @@ class BreakoutGame final : public MiniGame {
     burst(x, y, toColor(kRowColors[row % 8]));
     if (mgRandom() % 100 < 12 && m_bonusCount < kMaxBonuses) {
       int r = (int)(mgRandom() % 100);
-      m_bonuses[m_bonusCount++] = Bonus{x, y, r < 45 ? 0 : (r < 85 ? 1 : 2)};
+      m_bonuses[m_bonusCount++] = Bonus{x, y, r < 45 ? 0 : (r < 85 || m_singleLife ? 1 : 2)};
     }
     for (int r = 0; r < kRows; r++) {
       for (int k = 0; k < kCols; k++) {
@@ -365,7 +368,7 @@ class BreakoutGame final : public MiniGame {
   char m_bestText[32] = {};
   uint8_t m_bricks[kRows][kCols];
   float m_paddle = 160, m_bx = 160, m_by = 200, m_vx = 0, m_vy = -1, m_speed = 150;
-  bool m_attached = true, m_record = false;
+  bool m_attached = true, m_record = false, m_singleLife = false;
   int m_lives = 3, m_score = 0, m_level = 0;
   float m_wideMs = 0, m_slowMs = 0;
   Particle m_particles[kMaxParticles];

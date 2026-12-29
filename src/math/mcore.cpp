@@ -291,11 +291,55 @@ bool putDecimal(Str& s, Rat r, int maxDec, int approxDec) {
   return false;
 }
 
+// Chiffre en exposant : « ⁰ », « ¹ », « ² », « ³ », « ⁴ »…
+static void putExpDigit(Str& s, int d) {
+  static const char* const kSup[] = {"⁰", "¹", "²", "³", "⁴", "⁵", "⁶", "⁷", "⁸", "⁹"};
+  s.s(kSup[d]);
+}
+
 void putDouble(Str& s, double v, int decimals) {
+  if (v != v) {
+    s.c('?');
+    return;
+  }
   bool neg = v < 0;
   if (neg) v = -v;
-  if (v > 9e18) {
+  // Infini (ou trop grand pour un double fini).
+  if (v > 0 && v / 10 == v) {
     s.s(neg ? "-∞" : "∞");
+    return;
+  }
+  if (v != 0 && (v >= 1e9 || v < 1e-4)) {
+    // Notation scientifique : m×10ⁿ, avec `decimals` chiffres après la virgule.
+    int e = 0;
+    while (v >= 10) {
+      v /= 10;
+      e++;
+    }
+    while (v < 1) {
+      v *= 10;
+      e--;
+    }
+    uint64_t p10 = 1;
+    for (int i = 0; i < decimals; i++) p10 *= 10;
+    double scaled = v * (double)p10 + 0.5;
+    uint64_t ip = (uint64_t)scaled / p10;
+    uint64_t frac = (uint64_t)scaled % p10;
+    if (ip >= 10) {
+      ip /= 10;
+      ++e;
+    }
+    putFixed(s, neg, ip, frac, decimals, true);
+    s.s("×10");
+    if (e < 0) s.s("⁻");
+    int ae = e < 0 ? -e : e;
+    char d[4];
+    int n = 0;
+    do {
+      d[n++] = (char)(ae % 10);
+      ae /= 10;
+    } while (ae && n < 4);
+    while (n) putExpDigit(s, d[--n]);
     return;
   }
   uint64_t p10 = 1;

@@ -17,7 +17,7 @@ w() { T=$((T + $1)); }
 shot() { S+=" $T:shot:$1.bmp"; T=$((T + 100)); }
 # Menu Maths : Triangles = 15 × bas, Trigonométrie 16, Vecteurs et droites 17.
 # Menu Maths : 1re entrée = Console (style KhiCAS), d'où le premier « bas ».
-tool() { k 2; w 800; k 2; w 900; k down; for _ in $(seq 1 "$1"); do k down; done; k ok; w 400; }
+tool() { k 1; w 800; k 1; w 900; k down; for _ in $(seq 1 "$1"); do k down; done; k ok; w 400; }
 # Boîte à outils : choix n° $1 (0 = 1er) depuis le choix courant $2, puis OK.
 pick() { k toolbox; local d=$(($1 - $2)); while [ $d -gt 0 ]; do k right; d=$((d - 1)); done;
   while [ $d -lt 0 ]; do k left; d=$((d + 1)); done; k ok; }

@@ -7,8 +7,7 @@ namespace lw {
 
 const char* const kSaverDelayNames[kSaverDelayCount] = {"Désactivé", "30 s", "1 min", "2 min", "5 min", "10 min"};
 const char* const kSaverOffNames[kSaverOffCount] = {"Jamais", "5 min", "15 min", "30 min"};
-// Horloge en dernier : masquée dans Paramètres tant que l'app Horloge est désactivée.
-const char* const kSaverStyleNames[3] = {"Logo", "Bulles", "Horloge"};
+const char* const kSaverStyleNames[2] = {"Logo", "Bulles"};
 
 uint32_t saverDelayMs(int index) {
   static const uint32_t kMs[kSaverDelayCount] = {0, 30000, 60000, 120000, 300000, 600000};
@@ -68,23 +67,12 @@ void ScreenSaver::stop() {
   setLight(m_saved);
 }
 
-void ScreenSaver::blockSize(const ScreenSaverSettings& s, bool showTime, const DateTime& now,
-                            const ClockSettings& clock, float& w, float& h) {
-  if (s.style == 0 || (s.style == 2 && !showTime) || (s.style == 1 && !showTime)) {
-    w = max(kLogo, (float)Canvas::textWidth("LiteWorks", 2));
-    h = kLogo + kLogoGap + 7.0f * 2;
-    return;
-  }
-  char hm[12], date[40];
-  formatHourMinute(hm, now, clock);
-  formatDate(date, sizeof(date), now, 1);
-  int scale = s.style == 1 ? 3 : 5;
-  w = (float)max(Canvas::textWidth(hm, scale), Canvas::textWidth(date, 1));
-  h = 7.0f * scale + 6.0f + 8.0f;
+void ScreenSaver::blockSize(float& w, float& h) {
+  w = max(kLogo, (float)Canvas::textWidth("LiteWorks", 2));
+  h = kLogo + kLogoGap + 7.0f * 2;
 }
 
-bool ScreenSaver::update(uint32_t dtMs, const ScreenSaverSettings& s, bool showTime, const DateTime& now,
-                         const ClockSettings& clock) {
+bool ScreenSaver::update(uint32_t dtMs, const ScreenSaverSettings& s) {
   if (!m_active) return false;
   float dt = (float)dtMs;
   m_ms += dt;
@@ -109,7 +97,7 @@ bool ScreenSaver::update(uint32_t dtMs, const ScreenSaverSettings& s, bool showT
   float step = m_frameMs;
   m_frameMs = 0;
   float w, h;
-  blockSize(s, showTime, now, clock, w, h);
+  blockSize(w, h);
   if (m_w == 0) {  // 1re image : position tirée dans l'écran
     m_x *= kScreenWidth - w;
     m_y *= kScreenHeight - h;
@@ -150,8 +138,7 @@ bool ScreenSaver::update(uint32_t dtMs, const ScreenSaverSettings& s, bool showT
   return true;
 }
 
-void ScreenSaver::draw(Canvas& c, const Palette& p, const ScreenSaverSettings& s, const DateTime& now,
-                       const ClockSettings& clock, bool showTime) const {
+void ScreenSaver::draw(Canvas& c, const Palette& p, const ScreenSaverSettings& s) const {
   c.fillRect(0, 0, kScreenWidth, kScreenHeight, 0x0000);
   if (m_dark) return;
   float in = easeOutCubic(saturate(m_ms / 600.0f));
@@ -169,27 +156,14 @@ void ScreenSaver::draw(Canvas& c, const Palette& p, const ScreenSaverSettings& s
       c.strokeCircle(x, b.y, b.r, 1.2f, col, (uint8_t)(a * 0.6f));
       c.fillCircle(x - b.r * 0.35f, b.y - b.r * 0.35f, b.r * 0.18f, 0xFFFF, (uint8_t)(a * 0.5f));
     }
-    if (!showTime) return;
+    return;
   }
 
   if (m_w == 0) return;  // position pas encore tirée
   // Le bloc (m_x, m_y, m_w, m_h) touche exactement les bords en rebondissant.
   float cx = m_x + m_w / 2;
-  if (s.style == 0 || (s.style == 2 && !showTime)) {
-    // Logo en haut du bloc, nom dessous, de couleur changeante.
-    FirstRun::drawLogo(c, cx, m_y + kLogo / 2, kLogo, a);
-    c.drawTextCentered("LiteWorks", (int)(cx + 0.5f), (int)(m_y + kLogo + kLogoGap + 0.5f), 2, tint, a);
-    return;
-  }
-  // Horloge flottante (style Horloge, ou petite horloge sur les bulles).
-  char hm[12];
-  formatHourMinute(hm, now, clock);
-  int scale = s.style == 1 ? 3 : 5;
-  int ty = (int)(m_y + 0.5f);
-  c.drawTextCentered(hm, (int)(cx + 0.5f), ty, scale, s.style == 1 ? p.text : tint, a);
-  char date[40];
-  formatDate(date, sizeof(date), now, 1);
-  c.drawTextCentered(date, (int)(cx + 0.5f), ty + 7 * scale + 6, 1, p.textDim, a);
+  FirstRun::drawLogo(c, cx, m_y + kLogo / 2, kLogo, a);
+  c.drawTextCentered("LiteWorks", (int)(cx + 0.5f), (int)(m_y + kLogo + kLogoGap + 0.5f), 2, tint, a);
 }
 
 }  // namespace lw

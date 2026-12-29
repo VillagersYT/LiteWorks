@@ -57,8 +57,6 @@ bool lockHomeKey();
 // Active la lecture de la batterie ; renvoie false si la mesure est absurde.
 bool enableBattery();
 
-// Heure locale du système en ms depuis 1970, si la plateforme en a une.
-bool wallClockMs(int64_t& localEpochMs);
 // Simulateur (tests) : extensions imposées par LW_EXTENSIONS (masque), -1 sinon.
 int forcedExtensions();
 // Tests (simulateur) : extensions activées en plus (LW_ENABLE_EXT, masque), 0 sinon.

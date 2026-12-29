@@ -172,9 +172,8 @@ void ThemesApp::drawList(Canvas& c, const Palette& p) const {
     const Theme& t = m_themes->theme(i);
     drawSwatch(c, t, 24 + shift, y + 1, a);
     c.drawText(t.name, (int)(84 + shift), (int)y + 7, 2, p.text, a);
-    if (t.custom) {
-      const char* tag = t.custom == 1 ? "fichier" : "perso";
-      c.drawTextRight(tag, (int)(276 + shift), (int)y + 11, 1, p.textDim, a);
+    if (t.custom == 2) {
+      c.drawTextRight("perso", (int)(276 + shift), (int)y + 11, 1, p.textDim, a);
     }
     if (i == m_themes->index()) c.fillCircle(290 + shift, y + 15, 5, p.accent, a);
   }

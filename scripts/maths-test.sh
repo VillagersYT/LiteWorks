@@ -20,10 +20,10 @@ w() { T=$((T + $1)); }
 shot() { S+=" $T:shot:$1.bmp"; T=$((T + 100)); }
 
 # --- 1er passage : Développer, Factoriser, Équation / inéquation -----------
-# Accueil par défaut : Chronomètre, Minuteur, Compte à rebours, Maths, Mini-jeux,
-# Paramètres, Quitter. Maths = touche 4 deux fois (Snake est dans le dossier Mini-jeux).
+# Accueil par défaut : Maths (1), Temps (2), Python (3), Outils (4), Mini-jeux (5),
+# Paramètres (6), Quitter (7). Maths = touche 1 deux fois.
 S=""; T=1500
-k 2; w 800; k 2; w 900; shot 01-menu
+k 1; w 800; k 1; w 900; shot 01-menu
 # Développer et réduire : (2x+1)(x-3).
 k down ok; w 400; shot 02-developper-vide  # 1re entrée : Console
 k lparen 2 xnt plus 1 rparen lparen xnt minus 3 rparen; w 300; shot 03-developper-saisie
@@ -54,7 +54,7 @@ run "$S"
 
 # --- 2e passage : Second degré, Fractions, Pourcentages --------------------
 S=""; T=1500
-k 2; w 800; k 2; w 900; k down  # 1re entrée : Console
+k 1; w 800; k 1; w 900; k down  # 1re entrée : Console
 k down down down ok; w 300
 k 2 xnt square minus 4 xnt minus 6; w 300; shot 20-second-degre-saisie
 k exe; w 1100; shot 21-second-degre-resultat
@@ -84,7 +84,7 @@ run "$S"
 
 # --- 3e passage : inéquation produit (tableau de signes à plusieurs lignes) --
 S=""; T=1500
-k 2; w 800; k 2; w 900; k down  # 1re entrée : Console
+k 1; w 800; k 1; w 900; k down  # 1re entrée : Console
 k down down ok; w 300
 k lparen 2 xnt plus 1 rparen lparen xnt minus 3 rparen toolbox right right ok 0; w 300; shot 40-produit-saisie
 k exe; w 1100; shot 41-produit-resultat
@@ -98,7 +98,7 @@ run "$S"
 # puis Analyse : Dérivée (6 × bas), Tangente, Limites, Primitive, Exp et ln,
 # Équation différentielle.
 # Menu Maths : 1re entrée = Console (style KhiCAS), d'où le premier « bas ».
-tool() { k 2; w 800; k 2; w 900; k down; for _ in $(seq 1 "$1"); do k down; done; k ok; w 400; }
+tool() { k 1; w 800; k 1; w 900; k down; for _ in $(seq 1 "$1"); do k down; done; k ok; w 400; }
 
 # Dérivée : (x²+1)e^(-x) (touche e^x → « e^( »), tableaux de signes et de variations.
 S=""; T=1500; tool 6

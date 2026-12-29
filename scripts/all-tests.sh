@@ -8,7 +8,7 @@ echo "== chess-test (moteur d'échecs)"
 bash scripts/chess-test.sh | tail -n 3
 echo "== wallpaper-test (fonds d'écran BC1 : décodeur C = JS)"
 bash scripts/wallpaper-test.sh | tail -n 3
-for t in capture-demo save-test folders-test firstrun-test notes-test flashcards-test converter-test screensaver-test power-test time-test settings-test features-test utilities-test plugins-test battery-test maths-test games-test minigames-test minigames2-test arena-test; do
+for t in capture-demo save-test folders-test firstrun-test notes-test flashcards-test converter-test screensaver-test power-test settings-test features-test utilities-test plugins-test battery-test maths-test games-test minigames-test minigames2-test arena-test; do
   echo "== $t"
   bash "scripts/$t.sh" | tail -n 3
   dir="output/$t"

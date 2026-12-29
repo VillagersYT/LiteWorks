@@ -47,10 +47,4 @@ class CountdownTimer {
   uint32_t m_end = 0, m_left = 0;
 };
 
-// Réglages du compte à rebours (sauvegardés).
-struct CountdownSettings {
-  uint32_t targetLow = 0, targetHigh = 0;  // date visée, ms depuis 1970 (0 : aucune)
-  int32_t label = 0;
-};
-
 }  // namespace lw

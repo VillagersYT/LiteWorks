@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Mesure le rendu du simulateur : ms par image et part de l'écran réellement
-# envoyée. Parcours : accueil (défilement), horloge, Snake.
+# envoyée. Parcours : accueil (défilement), Temps, Snake.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 make sim -j8 >/dev/null

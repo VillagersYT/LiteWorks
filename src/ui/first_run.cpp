@@ -57,8 +57,6 @@ void FirstRun::start(Shell& shell) {
   m_pluginCount = shell.package().pluginCount();
   m_theme = shell.themes().index();
   m_themeScroll.snap((float)m_theme);
-  m_clockChoice = shell.clockEnabled() ? 0 : 1;
-  m_clockSel.snap((float)m_clockChoice);
 }
 
 void FirstRun::go(Step step, int direction) {
@@ -66,7 +64,6 @@ void FirstRun::go(Step step, int direction) {
   m_dir = direction;
   m_stepMs = 0;
   Shell& shell = *m_shell;
-  if (step == Step::Time) m_editor.open(shell.clock().now(), true);
   if (step == Step::Comfort) {
     UiSettings& ui = shell.uiSettings();
     int n = 0;
@@ -96,18 +93,11 @@ void FirstRun::go(Step step, int direction) {
 }
 
 void FirstRun::next(Shell& shell) {
+  (void)shell;
   switch (m_step) {
     case Step::Boot: go(Step::Welcome, 1); break;
     case Step::Welcome: go(Step::Theme, 1); break;
-    // Plus de question sur l'Horloge (désactivée par défaut, comme le Compte
-    // à rebours : à activer dans Paramètres > Extensions).
     case Step::Theme: go(Step::Comfort, 1); break;
-    case Step::Clock:
-      shell.setExtensionEnabled(0, m_clockChoice == 0);
-      // Sans horloge matérielle (calculatrice), l'heure est à régler.
-      go(m_clockChoice == 0 && !shell.clock().hasWallClock() ? Step::Time : Step::Comfort, 1);
-      break;
-    case Step::Time: go(Step::Comfort, 1); break;
     case Step::Comfort: go(Step::Ready, 1); break;
     case Step::Ready: m_outroMs = 0; break;
   }
@@ -116,8 +106,6 @@ void FirstRun::next(Shell& shell) {
 void FirstRun::back() {
   switch (m_step) {
     case Step::Theme: go(Step::Welcome, -1); break;
-    case Step::Clock: go(Step::Theme, -1); break;
-    case Step::Time: go(Step::Clock, -1); break;
     case Step::Comfort: go(Step::Theme, -1); break;
     case Step::Ready: go(Step::Comfort, -1); break;
     default: break;
@@ -171,24 +159,6 @@ bool FirstRun::update(Shell& shell, const Input& in, uint32_t dtMs) {
       if (in.pressed(Key::Back)) back();
       break;
     }
-    case Step::Clock:
-      if (in.pressed(Key::Left)) m_clockChoice = 0;
-      if (in.pressed(Key::Right)) m_clockChoice = 1;
-      if (in.confirm()) next(shell);
-      if (in.pressed(Key::Back)) back();
-      break;
-    case Step::Time: {
-      bool r = false;
-      TimeEditor::Result res = m_editor.update(in, dtMs, r);
-      redraw |= r;
-      if (res == TimeEditor::Result::Validated) {
-        shell.clock().set(m_editor.value());
-        next(shell);
-      } else if (res == TimeEditor::Result::Cancelled) {
-        back();
-      }
-      break;
-    }
     case Step::Comfort: {
       SettingsList::Result r = m_list.update(in, dtMs);
       redraw |= r.redraw || r.changed;
@@ -208,9 +178,7 @@ bool FirstRun::update(Shell& shell, const Input& in, uint32_t dtMs) {
   if (shell.themes().update(dtMs)) redraw = true;
   float s = dt * 0.001f;
   m_themeScroll.target = (float)m_theme;
-  m_clockSel.target = (float)m_clockChoice;
   if (m_themeScroll.step(s)) redraw = true;
-  if (m_clockSel.step(s)) redraw = true;
   return redraw;
 }
 
@@ -368,44 +336,6 @@ void FirstRun::drawTheme(Canvas& c, const Palette& p, float o) const {
   drawFooter(c, p, "←→ changer   OK : valider   Retour : précédent", o);
 }
 
-void FirstRun::drawClock(Canvas& c, const Palette& p, float o) const {
-  drawHeader(c, p, "L'heure sur l'accueil ?", nullptr, o);
-  const char* lines[2] = {"Horloge, heure dans la barre d'état,", "rappel si l'heure est à vérifier."};
-  c.drawTextCentered(lines[0], 160, 48, 1, p.textDim, alpha(o));
-  c.drawTextCentered(lines[1], 160, 60, 1, p.textDim, alpha(o));
-  const char* labels[2] = {"Oui", "Non"};
-  for (int i = 0; i < 2; i++) {
-    float x = 60 + i * 110, y = 86, w = 90, h = 90;
-    float sel = 1.0f - saturate(absf(m_clockSel.value - (float)i));
-    float grow = sel * 4.0f;
-    drawGlass(c, p, x - grow, y - grow, w + grow * 2, h + grow * 2, 16, o);
-    if (i == m_clockChoice) c.strokeRoundRect(x - grow, y - grow, w + grow * 2, h + grow * 2, 16, 2.0f, p.accent, alpha(o));
-    float cx = x + w / 2, cy = y + 36;
-    if (i == 0) {
-      // Petite horloge.
-      c.strokeCircle(cx, cy, 18, 3.0f, p.text, alpha(o));
-      float a = m_time * 0.002f;
-      c.fillCapsule(cx, cy, cx + fsin(a) * 12, cy - fcos(a) * 12, 1.6f, p.accent, alpha(o));
-      c.fillCapsule(cx, cy, cx + 8, cy, 2.0f, p.text, alpha(o));
-    } else {
-      c.strokeCircle(cx, cy, 18, 3.0f, p.textDim, alpha(o));
-      c.fillCapsule(cx - 12, cy + 12, cx + 12, cy - 12, 2.0f, p.textDim, alpha(o));
-    }
-    c.drawTextCentered(labels[i], (int)cx, (int)(y + 66), 2, i == m_clockChoice ? p.text : p.textDim, alpha(o));
-  }
-  bool needsTime = m_clockChoice == 0 && !m_shell->clock().hasWallClock();
-  c.drawTextCentered(needsTime ? "La calculatrice n'a pas d'horloge : réglons-la." : "Modifiable plus tard dans Paramètres.", 160,
-                     196, 1, p.textDim, alpha(o));
-  drawFooter(c, p, "←→ choisir   OK : valider   Retour : précédent", o);
-}
-
-void FirstRun::drawTime(Canvas& c, const Palette& p, float o) const {
-  drawHeader(c, p, "Date et heure", "Pour une heure juste sur l'accueil", o);
-  drawGlass(c, p, 20, 62, 280, 152, 16, o);
-  m_editor.draw(c, p, 160, 72, o);
-  drawFooter(c, p, "←→ case   ↑↓ valeur   0-9   OK : valider", o);
-}
-
 void FirstRun::drawComfort(Canvas& c, const Palette& p, float o) const {
   drawHeader(c, p, "Confort", "Animations, accueil et veille", o);
   m_list.draw(c, p, o);
@@ -442,8 +372,6 @@ void FirstRun::draw(Canvas& c, const Palette& p) const {
   switch (m_step) {
     case Step::Welcome: drawWelcome(c, p, o); break;
     case Step::Theme: drawTheme(c, p, o); break;
-    case Step::Clock: drawClock(c, p, o); break;
-    case Step::Time: drawTime(c, p, o); break;
     case Step::Comfort: drawComfort(c, p, o); break;
     case Step::Ready: drawReady(c, p, o); break;
     default: break;

@@ -6,18 +6,12 @@ LW.Library = (function () {
   let filter = "tous";
 
   const EXTENSIONS = [
-    { name: "Horloge", color: "#F5A623", desc: "Grande horloge plein écran, styles et polices au choix.",
+    { name: "Maths", color: "#8B5CF6", desc: "Calcul littéral, équations, second degré, fractions, pourcentages, pas à pas.",
+      icon: '<path d="M4 17l3 0 3 9 6-20h12"/><path d="M18 14l7 8M25 14l-7 8"/>' },
+    { name: "Temps", color: "#F5A623", desc: "Minuteur et chronomètre réunis.",
       icon: '<circle cx="16" cy="16" r="11"/><path d="M16 9v7l5 3"/>' },
     { name: "Snake", color: "#2ECC71", desc: "Le serpent classique : vitesse, murs, bonus doré, record.",
       icon: '<path d="M6 22c3-8 7-8 10-4s7 4 10-4"/><circle cx="26" cy="9" r="1.5"/>' },
-    { name: "Chronomètre", color: "#3B82F6", desc: "Chronomètre au centième, tours.",
-      icon: '<circle cx="16" cy="18" r="10"/><path d="M16 18v-5M13 4h6M16 4v4"/>' },
-    { name: "Minuteur", color: "#A855F7", desc: "Minuteur avec alerte à la fin.",
-      icon: '<path d="M9 4h14M9 28h14M10 4c0 7 12 9 12 12s-12 5-12 12M22 4c0 7-12 9-12 12s12 5 12 12"/>' },
-    { name: "Compte à rebours", color: "#EF4444", desc: "Jours restants jusqu'à une date.",
-      icon: '<rect x="5" y="7" width="22" height="20" rx="3"/><path d="M5 13h22M11 4v6M21 4v6M12 20h8"/>' },
-    { name: "Maths", color: "#8B5CF6", desc: "Calcul littéral, équations, second degré, fractions, pourcentages, pas à pas.",
-      icon: '<path d="M4 17l3 0 3 9 6-20h12"/><path d="M18 14l7 8M25 14l-7 8"/>' },
     { name: "Échecs", color: "#B07A3C", desc: "Échecs complets : contre l'ordi (10 niveaux), à deux, ordi contre ordi, pendule, indices.",
       icon: '<path d="M11 27h12M12 23h10M13 23l1-8h6l1 8M12 15h10M14 15v-3h6v3M17 12V5M14 8h6"/>' },
     { name: "Puissance 4", color: "#2563EB", desc: "Contre l'ordi (5 niveaux) ou à deux.",
@@ -161,9 +155,9 @@ LW.Library = (function () {
     let pixels = null;
     let view = "accueil";
     const draw = () => LW.Preview.render(canvas, { values: t.values, pixels }, view, { exact: true });
-    const seg = h("div.seg", null, ["accueil", "liste", "horloge"].map((v, i) =>
+    const seg = h("div.seg", null, ["accueil", "liste"].map((v, i) =>
       h("button" + (i === 0 ? ".active" : ""), {
-        text: ["Accueil", "Paramètres", "Horloge"][i],
+        text: ["Accueil", "Paramètres"][i],
         onclick: (e) => {
           LW.$$("button", seg).forEach((b) => b.classList.toggle("active", b === e.target));
           view = v;

@@ -10,13 +10,13 @@ rm -f ./*.bmp storage.bin
 export SDL_VIDEODRIVER=offscreen LW_THEMES=../themes.bin LW_STORAGE=storage.bin LW_FLAT_HOME=1
 run() { LW_SCRIPT="$1" timeout 400 ../sim/liteworks | grep -E "Capture" || true; }
 
-# Accueil à plat (LW_FLAT_HOME=1, les dossiers par défaut changent) : Échecs 6,
-# Puissance 4 7, 2048 8, Démineur 9. open K : touche K puis OK (menu prêt ~3300 ms).
+# Accueil à plat (LW_FLAT_HOME=1, les dossiers par défaut changent) : Maths 1,
+# Temps 2, Snake 3, Échecs 4, Puissance 4 5, 2048 6, Démineur 7. open K : touche K puis OK (menu prêt ~3300 ms).
 open() { echo "1200:$1 2000:ok"; }
 # later D "t:action ..." : décale les temps de D ms (scénarios d'origine).
 later() { echo "$2" | awk -v d="$1" '{for(i=1;i<=NF;i++){split($i,a,":"); sub(/^[0-9]+/, a[1]+d, $i)} print}'; }
 
-S="1100:shot:01-accueil.bmp 1200:6 1600:shot:02-echecs-choisi.bmp 2000:ok"
+S="1100:shot:01-accueil.bmp 1200:4 1600:shot:02-echecs-choisi.bmp 2000:ok"
 S+=" $(later 900 "3400:shot:03-echecs-menu.bmp")"
 # Nouvelle partie contre l'ordi (Blancs) : e2 sélectionné, e4, réponse de l'ordi.
 S+=" $(later 900 "3500:ok 4200:shot:04-plateau.bmp 4300:ok 4700:shot:05-e2-choisi.bmp 4800:up 4900:up 5300:ok")"
@@ -32,11 +32,11 @@ S+=" $(later 900 "18400:shot:13-menu-continuer.bmp 18500:quit")"
 run "$S"
 
 # Relance : la partie se reprend.
-S="$(open 6) $(later 1200 "3000:shot:14-relance-menu.bmp 3100:ok 3700:shot:15-reprise.bmp 3800:quit")"
+S="$(open 4) $(later 1200 "3000:shot:14-relance-menu.bmp 3100:ok 3700:shot:15-reprise.bmp 3800:quit")"
 run "$S"
 
 # Deux joueurs, plateau qui se retourne : mat du lion (f3 e5 g4 Dh4#).
-S="$(open 6)"
+S="$(open 4)"
 S+=" $(later 1100 "3400:down 3500:down 3600:right 3700:up 3800:ok 4400:shot:16-deux-joueurs.bmp")"
 S+=" $(later 1100 "4500:right 4600:ok 4700:up 4800:ok 5600:shot:17-retourne.bmp")"
 S+=" $(later 1100 "5700:right 5800:down 5900:down 6000:down 6100:down 6200:ok 6300:up 6400:up 6500:ok")"
@@ -46,19 +46,19 @@ S+=" $(later 1100 "9800:left 9900:left 10000:left 10100:left 10200:up 10300:up 1
 run "$S"
 
 # Puissance 4 contre l'ordi.
-S="$(open 7)"
+S="$(open 5)"
 S+=" $(later 1000 "3500:shot:20-p4-menu.bmp 3600:ok 4400:ok 4700:shot:21-p4-chute.bmp 6500:ok 8500:ok 10500:ok")"
 S+=" $(later 1000 "12500:shot:22-p4-partie.bmp 12600:quit")"
 run "$S"
 
 # 2048.
-S="$(open 8)"
+S="$(open 6)"
 S+=" $(later 1000 "3500:shot:30-2048-menu.bmp 3600:ok 4300:shot:31-2048.bmp 4400:left 4440:shot:32-2048-glisse.bmp")"
 S+=" $(later 1000 "4700:up 5000:right 5300:down 5600:left 5900:up 6200:right 6500:down 6800:left 7400:shot:33-2048-coups.bmp 7500:quit")"
 run "$S"
 
 # Démineur : ouverture au centre (vague), drapeau.
-S="$(open 9)"
+S="$(open 7)"
 S+=" $(later 1000 "3500:shot:40-mines-menu.bmp 3600:ok 4300:ok 4400:shot:41-mines-vague.bmp 5500:shot:42-mines-ouvert.bmp")"
 S+=" $(later 1000 "5600:left 5700:exe 6000:shot:43-drapeau.bmp 6100:quit")"
 run "$S"

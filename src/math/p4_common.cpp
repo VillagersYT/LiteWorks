@@ -140,7 +140,7 @@ Ex exMul(const Ex& x, const Ex& y) {
 }
 
 bool exIsZero(const Ex& x) {
-  if (!x.ok) return dabs(x.v) < 1e-12;
+  if (!x.ok) return x.v == 0;
   return x.a.n == 0 && x.b.n == 0;
 }
 
@@ -706,8 +706,8 @@ struct Parser {
       out.m = exSqrt(out.m);
       return true;
     }
-    if (k.d != 1 || k.n > 12 || k.n < -12) {
-      fail("Exposant : entier entre -12 et 12 attendu");
+    if (k.d != 1 || k.n > 308 || k.n < -308) {
+      fail("Exposant : entier entre -308 et 308 attendu");
       return false;
     }
     if (out.lin && k.n != 1) {

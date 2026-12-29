@@ -13,7 +13,7 @@ namespace lw {
 class Package {
  public:
   static constexpr int kMaxPlugins = 8;
-  static constexpr int kBuiltinCount = 30;
+  static constexpr int kBuiltinCount = 27;
   static constexpr uint32_t kAllBuiltins = (1u << kBuiltinCount) - 1;
 
   struct Plugin {
@@ -36,6 +36,9 @@ class Package {
   uint32_t installedBuiltins() const { return m_installed; }
   uint32_t defaultBuiltins() const { return m_defaults; }
   bool hasDefaultBuiltins() const { return m_hasDefaults; }
+  // Nombre d'extensions intégrées que le fichier disait connaître (clé 4) :
+  // un fichier d'une autre disposition ne doit pas imposer ses bits.
+  int confBuiltins() const { return m_confBuiltins; }
   const char* label() const { return m_label; }
 
   // FICH : paquets de fiches (lus par l'app Fiches), nullptr si absent.

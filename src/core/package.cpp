@@ -55,20 +55,62 @@ void Package::load(const uint8_t* data, size_t size) {
 void Package::readConf(const uint8_t* p, size_t size) {
   size_t i = 0;
   bool sawCount = false;
+  bool hasInstalled = false, hasDefaults = false;
+  uint32_t rawInstalled = kAllBuiltins, rawDefaults = 0;
   while (i + 2 <= size) {
     int key = p[i], length = p[i + 1];
     const uint8_t* value = p + i + 2;
     if (i + 2 + length > size) break;
-    if (key == 1 && length == 4) m_installed = u32(value) & kAllBuiltins;
+    if (key == 1 && length == 4) {
+      rawInstalled = u32(value);
+      hasInstalled = true;
+    }
     if (key == 2 && length == 4) {
-      m_defaults = u32(value);
-      m_hasDefaults = true;
+      rawDefaults = u32(value);
+      hasDefaults = true;
     }
     if (key == 3) copyText(m_label, sizeof(m_label), value, length);
     if (key == 4 && length == 4) m_confBuiltins = (int)u32(value);
     if ((key == 1 || key == 2) && length == 4 && !sawCount) m_confBuiltins = 6;
     if (key == 4) sawCount = true;
     i += 2 + length;
+  }
+  if (m_confBuiltins > kBuiltinCount) {
+    // Ancienne disposition (30 intégrées) : remettre les masques dans l'ordre
+    // actuel (Maths, Temps, ...). L'ancien horloge (bit 0) et compte à rebours
+    // (bit 4) ont disparu ; Temps (minuteur, chronomètre) reprend les bits 2
+    // et 3.
+    auto remap = [](uint32_t old) -> uint32_t {
+      uint32_t out = 0;
+      auto keep = [&](int from, int to) {
+        if ((old >> from) & 1u) out |= 1u << to;
+      };
+      if (old & ((1u << 2) | (1u << 3))) out |= 1u << 1;  // Temps
+      keep(5, 0);   // Maths
+      keep(1, 2);   // Snake
+      keep(6, 3);   // Échecs
+      keep(7, 4);   // Puissance 4
+      keep(8, 5);   // 2048
+      keep(9, 6);   // Démineur
+      for (int k = 0; k < 16; k++) keep(10 + k, 7 + k);
+      keep(26, 23);  // Python
+      keep(27, 24);  // Bloc-notes
+      keep(28, 25);  // Fiches
+      keep(29, 26);  // Convertisseur
+      return out;
+    };
+    m_installed = hasInstalled ? remap(rawInstalled) : kAllBuiltins;
+    if (hasDefaults) {
+      m_defaults = remap(rawDefaults);
+      m_hasDefaults = true;
+    }
+    m_confBuiltins = kBuiltinCount;  // masques désormais à jour
+    return;
+  }
+  m_installed = (hasInstalled ? rawInstalled : kAllBuiltins) & kAllBuiltins;
+  if (hasDefaults) {
+    m_defaults = rawDefaults & kAllBuiltins;
+    m_hasDefaults = true;
   }
   // Extensions plus récentes que le fichier : installées et activées.
   if (m_confBuiltins < kBuiltinCount) {

@@ -14,13 +14,10 @@ static constexpr float kIntroStaggerMs = 70.0f;
 static constexpr float kIntroDurationMs = 520.0f;
 static constexpr float kEdgeBump = 4.0f;
 
-void Launcher::init(App* const* apps, int count, const Clock* clock, const ClockSettings* clockSettings,
-                    const UiSettings* ui, BatteryMonitor* battery) {
+void Launcher::init(App* const* apps, int count, const UiSettings* ui, BatteryMonitor* battery) {
   m_batteryMonitor = battery;
   m_apps = apps;
   m_count = count;
-  m_clock = clock;
-  m_clockSettings = clockSettings;
   m_ui = ui;
   m_selected = 0;
   m_scroll.snap(0);
@@ -84,12 +81,6 @@ bool Launcher::update(const Input& in, uint32_t dtMs, Shell& shell) {
 
   if (in.confirm() && m_count > 0) shell.openApp(m_selected);
 
-  int minute = m_clockOn && m_clockSettings->statusBar ? m_clock->now().minute : -1;
-  if (minute != m_lastMinute) {
-    m_lastMinute = minute;
-    redraw = true;
-  }
-
   // Batterie : l'estimateur (Shell) signale quand l'affichage doit changer.
   if (m_batteryMonitor->takeChanged()) {
     refreshBattery();
@@ -141,18 +132,6 @@ void Launcher::drawTile(Canvas& c, const Palette& p, int index) const {
 void Launcher::drawStatusBar(Canvas& c, const Palette& p) const {
   if (!c.intersects(0, 0, kScreenWidth, 22)) return;
   if (m_ui->showName) c.drawText("LiteWorks", 10, 8, 1, p.text, 230);
-  if (m_clockOn && m_clockSettings->statusBar) {
-    char time[8];
-    formatHourMinute(time, m_clock->now(), *m_clockSettings);
-    if (m_clock->stale()) {
-      // Heure à vérifier : atténuée, suivie d'un « ? ».
-      int w = Canvas::textWidth(time, 1);
-      c.drawText(time, 160 - (w + 8) / 2, 8, 1, p.textDim);
-      c.drawText("?", 160 - (w + 8) / 2 + w + 3, 8, 1, p.accent);
-    } else {
-      c.drawTextCentered(time, 160, 8, 1, p.text);
-    }
-  }
 
   if (m_battery < 0 || m_ui->battery == 2) return;
 

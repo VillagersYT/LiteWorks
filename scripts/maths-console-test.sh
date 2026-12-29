@@ -15,8 +15,8 @@ run() { LW_SCRIPT="$1" timeout 400 "$SIM" | grep -E "Capture" || true; }
 k() { for a in "$@"; do S+=" $T:$a"; T=$((T + 150)); done; }
 w() { T=$((T + $1)); }
 shot() { S+=" $T:shot:$1.bmp"; T=$((T + 100)); }
-# Console = 1re entrée du menu Maths (accueil : Maths = touche 4 deux fois).
-console() { k 2; w 800; k 2; w 900; k ok; w 500; }
+# Console = 1re entrée du menu Maths (accueil : Maths = touche 1 deux fois).
+console() { k 1; w 800; k 1; w 900; k ok; w 500; }
 # Lettres (alpha verrouillé) : al mot.
 declare -A L=([a]=exp [b]=ln [c]=log [d]=imag [e]=comma [f]=pow [g]=sin [h]=cos [i]=tan [j]=pi
   [k]=sqrt [l]=square [m]=7 [n]=8 [o]=9 [p]=lparen [q]=rparen [r]=4 [s]=5 [t]=6 [u]=mul [v]=div
@@ -27,7 +27,7 @@ end() { S+=" $T:quit"; run "$S"; }
 
 # --- 1 : calculs, ans, catalogue, erreur -------------------------------------
 start
-k 2; w 800; k 2; w 900; shot 01-menu
+k 1; w 800; k 1; w 900; shot 01-menu
 k ok; w 500; shot 02-console-vide
 k 2 div 3 plus 1 div 4; w 300; shot 03-saisie
 k exe; w 600; shot 04-fraction

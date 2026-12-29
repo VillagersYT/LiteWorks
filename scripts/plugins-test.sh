@@ -15,7 +15,7 @@ cd "$OUT"
 export SDL_VIDEODRIVER=offscreen LW_THEMES=data.bin LW_STORAGE=storage.bin
 run() { LW_SCRIPT="$1" timeout 400 ../sim/liteworks | grep -E "Capture" || true; }
 
-# Accueil : Minuteur, Maths, Python, Outils, Mini-jeux, 4 plugins, Paramètres, Quitter.
+# Accueil : Maths, Temps, Python, Outils, Mini-jeux, 4 plugins, Paramètres, Quitter.
 S="1500:shot:01-accueil.bmp"
 # Plugins 6 à 9 (touche 6, puis →) : capture de chacun.
 S+=" 1600:6 3000:6 4200:shot:02-plugin-1.bmp 4300:back"

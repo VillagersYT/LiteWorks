@@ -82,8 +82,8 @@ struct MiniGamesData {
   GameStats ttt;
   // Arcade
   int blocksStartLevel = 0, blocksGhost = 1, blocksBest = 0;
-  int breakoutBest = 0, breakoutLives = 1;  // 0 : 3 vies, 1 : 5 vies
-  int pongMode = 0, pongLevel = 1, pongPoints = 1;
+  int breakoutBest = 0, breakoutLives = 1;  // 0 : 1 vie, 1 : 3 vies, 2 : 5 vies
+  int pongMode = 0, pongLevel = 1, pongPoints = 2;  // 0 : 3, 1 : 5, 2 : 7, 3 : 11 points
   GameStats pong;
   // Adresse
   int flyBest = 0, flySpeed = 1;
@@ -119,13 +119,13 @@ struct MiniGames2Data {
   int memoBestTime[3] = {0, 0, 0};  // dixièmes de seconde
   int memoBestMoves[3] = {0, 0, 0};
   // Astéro (arcade)
-  int asteroBest = 0, asteroLives = 0;  // 0 : 3 vies, 1 : 5 vies
+  int asteroBest = 0, asteroLives = 1;  // 0 : 1 vie, 1 : 3 vies, 2 : 5 vies
   int reserved[8] = {};
 };
 
 struct GameData {
   char magic[4] = {'L', 'W', 'G', '1'};
-  uint32_t version = 1;
+  uint32_t version = 2;
   ChessPrefs chess;
   ChessSaved chessGame;
   GameStats chessStats[10];   // contre l'ordi, par niveau

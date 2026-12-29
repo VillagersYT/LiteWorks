@@ -18,13 +18,12 @@ Shell::Shell(App* const* apps, int count, int extensions)
   m_library.load(themes, themesSize);
   m_extInstalled = m_package.installedBuiltins() & ((1ull << kBuiltinExtensions) - 1);
   for (int i = 0; i < m_package.pluginCount(); i++) m_extInstalled |= 1ull << (kBuiltinExtensions + i);
-  if (m_package.hasDefaultBuiltins()) {
+  if (m_package.hasDefaultBuiltins() && m_package.confBuiltins() == kBuiltinExtensions) {
     uint64_t builtins = (1ull << kBuiltinExtensions) - 1;
     m_extensions = (m_package.defaultBuiltins() & builtins) | ~builtins;
   }
   m_themes.init(&m_library);
-  m_clock.init();
-  m_persistence.init(*this);  // réglages, thèmes, record, dernière heure
+  m_persistence.init(*this);  // réglages, thèmes, record
   if (platform::forcedExtensions() >= 0) m_extensions = (uint64_t)platform::forcedExtensions();  // tests
   m_extensions |= platform::extraExtensions();  // tests
 
@@ -40,17 +39,13 @@ Shell::Shell(App* const* apps, int count, int extensions)
     m_persistence.probeEnd(*this, kProbeBatteryPending, kProbeBatteryBad, platform::enableBattery());
   }
 
-  // Heure peut-être fausse : proposer de la régler (si l'Horloge est activée).
-  if (m_clock.stale() && clockEnabled()) openTimeCheck();
-  m_launcher.init(m_visible, 0, &m_clock, &m_clockSettings, &m_ui, &m_battery);
+  m_launcher.init(m_visible, 0, &m_ui, &m_battery);
   // L'accueil est construit par refreshLayout(), une fois les plugins connus.
 }
 
 void Shell::setExtensionEnabled(int i, bool on) {
   if (!extensionInstalled(i) || extensionEnabled(i) == on) return;
   m_extensions = on ? m_extensions | (1ull << i) : m_extensions & ~(1ull << i);
-  if (i == 0 && on && m_clock.stale()) m_timeCheckPending = true;  // proposé au retour à l'accueil
-  if (i == 0 && !on) m_timeCheckPending = false;
   applyExtensions();
 }
 
@@ -239,34 +234,45 @@ void Shell::syncLayout() {
     }
     L.version = 3;
   }
-  // Version 3 : le Chronomètre puis le Compte à rebours, s'ils sont encore
-  // sur l'accueil, entrent dans « Outils », juste après le Bloc-notes (sinon
-  // en tête). Une seule fois.
-  if (L.version < 4) {
-    int tools = homeFolder("Outils");
-    if (tools >= 0) {
-      uint8_t folder = (uint8_t)L.nodes[tools].key;
-      uint32_t after = homeKey("Bloc-notes");
-      const char* const moved[2] = {"Chronomètre", "Compte à rebours"};
-      for (const char* name : moved) {
-        uint32_t key = homeKey(name);
-        for (int i = 0; i < L.count; i++) {
-          if (L.nodes[i].folder || L.nodes[i].key != key || L.nodes[i].parent != HomeLayout::kHome) continue;
-          // Juste après `after` s'il est dans Outils, sinon en tête d'Outils.
-          int before = -1;
-          for (int j = 0; j < L.count; j++) {
-            if (L.nodes[j].parent != folder) continue;
-            if (before < 0) before = j;
-            if (!L.nodes[j].folder && L.nodes[j].key == after) before = j + 1;
-          }
-          L.nodes[i].parent = folder;
-          if (before >= 0) L.relocate(i, before);
-          after = key;
+  // Version 3 : les anciennes apps séparées (Horloge, Minuteur, Chronomètre,
+  // Compte à rebours) sont déjà écartées à l'étape 1 ; simple numéro de version.
+  if (L.version < 4) L.version = 4;
+  // Version 4 : l'app Temps remplace les 4 apps séparées (déjà retirées à
+  // l'étape 1) ; Maths passe en 1re tuile de l'accueil et Temps juste après.
+  // Une seule fois.
+  if (L.version < 5) {
+    uint32_t mathsKey = homeKey("Maths");
+    for (int i = 0; i < L.count; i++) {
+      if (L.nodes[i].folder || L.nodes[i].key != mathsKey || L.nodes[i].parent != HomeLayout::kHome) continue;
+      int first = -1;
+      for (int j = 0; j < L.count; j++) {
+        if (j != i && L.nodes[j].parent == HomeLayout::kHome) {
+          first = j;
           break;
         }
       }
+      if (first >= 0 && i > first) L.relocate(i, first);
+      break;
     }
-    L.version = 4;
+    int mathsAt = -1;
+    for (int i = 0; i < L.count; i++) {
+      if (!L.nodes[i].folder && L.nodes[i].key == mathsKey && L.nodes[i].parent == HomeLayout::kHome) {
+        mathsAt = i;
+        break;
+      }
+    }
+    if (mathsAt >= 0) {
+      uint32_t tempsKey = homeKey("Temps");
+      int tempsAt = -1;
+      for (int i = 0; i < L.count; i++) {
+        if (!L.nodes[i].folder && L.nodes[i].key == tempsKey && L.nodes[i].parent == HomeLayout::kHome) {
+          tempsAt = i;
+          break;
+        }
+      }
+      if (tempsAt >= 0 && tempsAt != mathsAt + 1) L.relocate(tempsAt, mathsAt + 1);
+    }
+    L.version = 5;
   }
   // Dossiers créés entre-temps : index des nœuds à jour.
   for (int i = 0; i < L.count; i++) {
@@ -352,7 +358,6 @@ void Shell::applyExtensions() {
   }
   if (currentIndex >= 0) m_currentIndex = currentIndex;  // tuile vers laquelle refermer l'app
   m_launcher.setApps(m_visible, m_count, currentIndex >= 0 ? currentIndex : -1);
-  m_launcher.setClockEnabled(clockEnabled());
   m_dirty = true;
 }
 
@@ -362,12 +367,6 @@ void App::finish(Shell& shell) {
   } else {
     shell.closeApp();
   }
-}
-
-void Shell::openTimeCheck() {
-  m_timeEditor.open(m_clock.now(), false);
-  m_timeOpen = true;
-  m_dirty = true;
 }
 
 void Shell::openApp(int index) {
@@ -447,11 +446,6 @@ void Shell::goToSleep() {
       // repeint de toute façon chaque ligne).
       m_refreshMs = 300.0f;
       m_ignoreOnOff = true;
-      // Le compteur du système s'arrête pendant l'extinction : l'heure retarde.
-      if (!m_clock.hasWallClock()) {
-        m_clock.setStale(true);
-        if (clockEnabled()) openTimeCheck();
-      }
       return;
     }
   } else {
@@ -536,7 +530,7 @@ void Shell::update(const Input& in, uint32_t dtMs) {
     if (m_firstRun.finished()) {
       m_setupDone = 1;
       m_persistence.flush(*this);  // réglages choisis enregistrés tout de suite
-      m_launcher.init(m_visible, m_count, &m_clock, &m_clockSettings, &m_ui, &m_battery);  // intro de l'accueil
+      m_launcher.init(m_visible, m_count, &m_ui, &m_battery);  // intro de l'accueil
       m_dirty = true;
     }
     return;
@@ -551,7 +545,7 @@ void Shell::update(const Input& in, uint32_t dtMs) {
       m_dirty = true;
       return;
     }
-    if (m_saver.update(dtMs, m_saverSettings, clockEnabled(), m_clock.now(), m_clockSettings)) m_dirty = true;
+    if (m_saver.update(dtMs, m_saverSettings)) m_dirty = true;
     return;
   }
   {
@@ -578,18 +572,6 @@ void Shell::update(const Input& in, uint32_t dtMs) {
       m_timer.stopRinging();
     }
     return;
-  }
-
-  if (m_timeCheckPending && m_state == State::Launcher) {
-    m_timeCheckPending = false;
-    openTimeCheck();
-  }
-
-  // Fenêtre « Heure à vérifier » : prioritaire, capte les touches.
-  m_timeAnim.target = m_timeOpen ? 1.0f : 0.0f;
-  if (m_timeAnim.step((float)dtMs * 0.001f)) m_dirty = true;
-  if (m_timeOpen) {
-    if (updateTimeCheck(in, dtMs)) return;
   }
 
   // Fenêtre « Quitter LiteWorks ? » : elle capte toutes les touches.
@@ -675,7 +657,7 @@ void Shell::draw(Canvas& c) {
   c.setFont(p.font);
   c.setTextShadow(p.textShadow);
   if (m_saver.active()) {
-    m_saver.draw(c, p, m_saverSettings, m_clock.now(), m_clockSettings, clockEnabled());
+    m_saver.draw(c, p, m_saverSettings);
     return;
   }
   if (m_firstRun.active()) {
@@ -716,44 +698,6 @@ void Shell::draw(Canvas& c) {
   drawOverlays(c, p);
 }
 
-// Réglage en cases (TimeEditor) : OK règle l'horloge, Retour (ou HOME)
-// remet à plus tard — l'heure reste alors marquée « ? ».
-bool Shell::updateTimeCheck(const Input& in, uint32_t dtMs) {
-  bool redraw = false;
-  TimeEditor::Result r = in.pressed(Key::Home) ? TimeEditor::Result::Cancelled
-                                               : m_timeEditor.update(in, dtMs, redraw);
-  if (r == TimeEditor::Result::Validated) {
-    DateTime t = m_timeEditor.value();
-    DateTime now = m_clock.now();  // la date n'est pas modifiée ici
-    t.year = now.year;
-    t.month = now.month;
-    t.day = now.day;
-    m_clock.set(t);
-    m_timeOpen = false;
-  } else if (r == TimeEditor::Result::Cancelled) {
-    m_timeOpen = false;
-  }
-  if (redraw || r != TimeEditor::Result::None) m_dirty = true;
-  return true;
-}
-
-void Shell::drawTimeCheck(Canvas& c, const Palette& p) const {
-  float e = m_timeAnim.value;
-  if (e <= 0.01f) return;
-  float o = saturate(e);
-  c.fillRect(0, 0, kScreenWidth, kScreenHeight, 0x0000, alpha(o * 0.45f));
-  float scale = lerp(0.9f, 1.0f, e);
-  float w = 276 * scale, h = 176 * scale, x = 160 - w * 0.5f, y = 120 - h * 0.5f;
-  drawGlass(c, p, x, y, w, h, 16, o);
-  c.fillRoundRect(x, y, w, h, 16, p.surface, alpha(o * 0.5f));
-  int ty = (int)(y + 12 * scale);
-  c.drawTextCentered("Heure à vérifier", 160, ty, 2, p.text, alpha(o));
-  c.drawTextCentered("Elle a pu prendre du retard.", 160, ty + 20, 1, p.textDim, alpha(o));
-  int used = m_timeEditor.draw(c, p, 160, ty + 36, o);
-  c.drawTextCentered("←→ case   ↑↓ valeur   0-9 saisir", 160, ty + 36 + used, 1, p.text, alpha(o));
-  c.drawTextCentered("OK : valider   Retour : plus tard", 160, ty + 50 + used, 1, p.textDim, alpha(o));
-}
-
 static void appendNumber(char*& q, uint32_t v) {
   char d[10];
   int n = 0;
@@ -791,7 +735,6 @@ void Shell::drawAlarm(Canvas& c, const Palette& p) const {
 }
 
 void Shell::drawOverlays(Canvas& c, const Palette& p) const {
-  drawTimeCheck(c, p);
   drawAlarm(c, p);
 
   // Fenêtre de confirmation : voile sombre, carte qui grandit légèrement.

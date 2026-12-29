@@ -15,12 +15,15 @@ static const Theme kBuiltIn[] = {
     {"Menthe", 0xE8FFF4, 0xB8EBD8, 0x0FA37F, 0xFFFFFF, 0x103A2E, 0x4C7A6A, 0xFFFFFF, -1, 0, 3, 60, 12, 1, 0, 1, 0, 4, 0},
 };
 static constexpr int kBuiltInCount = (int)(sizeof(kBuiltIn) / sizeof(kBuiltIn[0]));
+// Thème appliqué au lancement quand aucun thème des données externes n'a
+// par_defaut = oui : « Nuit » (index 3 dans kBuiltIn).
+static constexpr int kDefaultBuiltIn = 3;
 
 void ThemeManager::init(const Library* library) {
   m_library = library;
   m_count = 0;
   for (const Theme& t : kBuiltIn) m_themes[m_count++] = t;
-  int start = 0;
+  int start = kDefaultBuiltIn;
   for (int i = 0; i < library->themeCount() && m_count < kMaxThemes; i++) {
     library->readTheme(i, m_themes[m_count]);
     m_themes[m_count].source = i;

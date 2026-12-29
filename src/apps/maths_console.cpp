@@ -347,6 +347,15 @@ void MathsConsole::removeEntry(int i) {
   relayout();
 }
 
+void MathsConsole::clearHistory() {
+  s_history.count = s_history.first = 0;
+  s_history.ans[0] = 0;
+  m_sel = -1;
+  m_editor.reset();
+  relayout();
+  scrollToSelection(true);
+}
+
 // --- Mise à jour ------------------------------------------------------------
 
 MathsConsole::Result MathsConsole::update(const Input& in, uint32_t dtMs, Report& scratch) {
@@ -405,6 +414,11 @@ bool MathsConsole::updateEditor(const Input& in, uint32_t dtMs, Report& scratch,
       m_editor.insertText("ans");
       return true;
     }
+    // Clear (Shift+Suppr) : vide la ligne de saisie.
+    if (in.pressed(Key::Backspace) && in.down(Key::Shift)) {
+      if (m_editor.length() > 0) m_editor.setText("");
+      return true;
+    }
     // Opérateur sur saisie vide : le calcul continue sur la réponse.
     if (m_editor.length() == 0 && s_history.ans[0] && m_editor.alphaMode() == MathEditor::AlphaMode::Off &&
         (in.pressed(Key::Plus) || in.pressed(Key::Multiplication) || in.pressed(Key::Division) ||
@@ -451,6 +465,10 @@ bool MathsConsole::updateSelection(const Input& in, uint32_t dtMs, Report& scrat
   }
   if (in.pressed(Key::Exe) || in.pressed(Key::Var)) {
     r.steps = m_sel;
+    return true;
+  }
+  if (in.pressed(Key::Backspace) && in.down(Key::Shift)) {
+    clearHistory();
     return true;
   }
   if (in.pressed(Key::Backspace)) {
@@ -532,12 +550,7 @@ bool MathsConsole::updateCatalog(const Input& in) {
     if (in.confirm() || in.pressed(Key::Right)) {
       if (row >= math::commandCategoryCount()) {
         // Effacer l'historique.
-        s_history.count = s_history.first = 0;
-        s_history.ans[0] = 0;
-        m_sel = -1;
-        m_editor.reset();
-        relayout();
-        scrollToSelection(true);
+        clearHistory();
         m_catOpen = false;
       } else if (countIn(row) > 0) {
         m_catLevel = 1;

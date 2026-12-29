@@ -16,11 +16,12 @@ namespace lw {
 //
 // Touches (saisie) : OK / EXE calculer ; ↑ historique ; Boîte à outils
 // catalogue ; var symboles (= < > ≤ ≥ ; [ ]) ; Ans « ans » (et un opérateur
-// sur saisie vide commence par « ans ») ; Retour efface la saisie, puis
-// revient au menu.
+// sur saisie vide commence par « ans ») ; Suppr efface un caractère ;
+// Shift+Suppr vide la saisie ; Retour efface la saisie, puis revient au menu.
 // Touches (entrée choisie) : ↑↓ choisir (↓ après la dernière : saisie) ; OK
 // copie la saisie de l'entrée ; → copie sa réponse ; EXE ou var : étapes ;
-// Suppr efface l'entrée ; Retour : saisie ; une autre touche tape dans la saisie.
+// Suppr efface l'entrée ; Shift+Suppr vide tout l'historique ; Retour :
+// saisie ; une autre touche tape dans la saisie.
 class MathsConsole {
  public:
   static constexpr int kMaxEntries = 20;
@@ -72,6 +73,7 @@ class MathsConsole {
   bool updateCatalog(const Input& in);
   void execute(math::Report& scratch);
   void removeEntry(int i);
+  void clearHistory();
   void select(int i);  // -1 : saisie
   void relayout();
   void scrollToSelection(bool instant);

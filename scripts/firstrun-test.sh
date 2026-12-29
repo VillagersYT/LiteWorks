@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Premier lancement : animation de démarrage, assistant (bienvenue, thème,
-# confort, récapitulatif ; plus de question sur l'Horloge), accueil.
+# confort, récapitulatif), accueil.
 # Assistant interrompu (sortie en plein milieu) : à la relance, animation et
 # assistant reprennent depuis le début. Une fois terminé : plus d'assistant.
 # Captures dans output/firstrun-test/.

@@ -10,7 +10,7 @@ rm -f ./*.bmp storage.bin
 export SDL_VIDEODRIVER=offscreen LW_THEMES=../themes.bin LW_STORAGE=storage.bin
 run() { LW_SCRIPT="$1" timeout 400 ../sim/liteworks | grep -E "Capture" || true; }
 
-# Dossier Mini-jeux (6e tuile, après Maths et Python) : sous-dossiers Arcade (1), Cartes et plateau
+# Dossier Mini-jeux (5e tuile, après Maths, Temps, Python et Outils) : sous-dossiers Arcade (1), Cartes et plateau
 # (2), Réflexion (3), Adresse (4). Dans un dossier, le curseur part du 1er
 # élément : → (n - 1) fois puis OK ouvre le n-ième.
 # game <sous-dossier> <rang dans le sous-dossier> <nom> <actions après le lancement (temps relatifs)>

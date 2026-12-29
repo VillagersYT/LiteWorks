@@ -3,7 +3,6 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "core/clock.h"
 #include "ui/screensaver.h"
 #include "core/theme.h"
 
@@ -56,10 +55,12 @@ struct PowerStats {
 struct SaveData {
   char magic[4];  // "LWS1"
   uint32_t version;
-  uint32_t timeLow, timeHigh;  // dernière heure connue (ms depuis 1970)
+  uint32_t timeLow, timeHigh;  // ancienne heure connue (conservé pour la taille)
   // À partir d'ici : comparé pour savoir s'il faut réécrire.
   SnakePrefs snake;
-  ClockSettings clock;
+  // Anciens réglages d'horloge (19 entiers) : conservés pour que la
+  // disposition des sauvegardes existantes reste compatible.
+  uint32_t legacyClock[19];
   char themeName[20];
   int32_t themeKind;   // Theme::custom du thème courant
   int32_t themeCount;  // thèmes modifiés ou créés dans l'app
@@ -67,9 +68,9 @@ struct SaveData {
   // Ajouts de la v1.1 (zéro dans les anciennes sauvegardes).
   int32_t powerMode;  // 0 extinction réelle (défaut), 1 écran éteint
   PowerStats power;
-  int32_t timeStale;  // heure à vérifier au moment de la sauvegarde
-  // Non comparé : compteur du système au moment de la sauvegarde, pour
-  // rattraper au relancement le temps passé hors de LiteWorks.
+  int32_t timeStale;  // ancien indicateur d'heure à vérifier (conservé)
+  // Non comparé : compteur du système au moment de la sauvegarde (détection
+  // d'un redémarrage pendant une extinction).
   uint32_t bootMillis;
   // Ajouts de la v0.5 (zéro dans les anciennes sauvegardes).
   int32_t uiValid;  // 1 si `ui` est renseigné
@@ -79,6 +80,7 @@ struct SaveData {
   // Ajouts de la v0.6 (zéro dans les anciennes sauvegardes).
   int32_t extValid;  // 1 si `extensions` est renseigné
   uint32_t extensions;  // bit n : extension n activée
+  // Anciens réglages du compte à rebours (conservés pour la compatibilité).
   uint32_t countdownLow, countdownHigh;
   int32_t countdownLabel;
   // Ajouts de la v0.7 : 8 entiers par plugin script (store_set / store_get).
@@ -160,7 +162,6 @@ class Persistence {
   uint8_t* m_base = nullptr;
   uint32_t m_size = 0;
   float m_sinceCheckMs = 0;
-  float m_sinceTimeSaveMs = 0;
   PowerStats m_power{};
   WakeStats m_wake{};
   uint32_t m_probes = 0;

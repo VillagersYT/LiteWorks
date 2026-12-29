@@ -21,9 +21,9 @@ shot() { S+=" $T:shot:$1.bmp"; T=$((T + 100)); }
 start() { S=""; T=1500; }
 end() { S+=" $T:quit"; run "$S"; }
 
-# Accueil : 1 Minuteur, 2 Maths, 3 Python, 4 Outils, 5 Mini-jeux,
+# Accueil : 1 Maths, 2 Temps, 3 Python, 4 Outils, 5 Mini-jeux,
 # 6 Paramètres, 7 Quitter.
-maths() { k 2; w 800; k 2; w 900; }
+maths() { k 1; w 800; k 1; w 900; }
 python() { k 3; w 800; k 3; w 900; }
 # Échecs : Mini-jeux > Cartes et plateau (2e sous-dossier) > 1re tuile.
 chess() { k 5; w 800; k 5; w 1000; k right; w 200; k ok; w 1000; k ok; w 1000; }

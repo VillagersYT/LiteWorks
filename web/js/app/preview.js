@@ -202,7 +202,6 @@ LW.Preview = (function () {
 
     const statusBar = () => {
       text(ctx, "LiteWorks", 8, 14, { size: 10, color: dim, font, shadow });
-      text(ctx, "10:09", 160, 14, { size: 10, color: txt, font, align: "center", shadow });
       ctx.strokeStyle = dim;
       ctx.lineWidth = 1;
       roundRect(ctx, 290.5, 5.5, 20, 10, 2.5);
@@ -218,7 +217,7 @@ LW.Preview = (function () {
       panel(ctx, glass, 14, 46, 292, 200, r);
       const rows = [
         ["Apparence", "group"], ["Thèmes", "sel"], ["Extensions", "group"],
-        ["Horloge", "on"], ["Snake", "on"], ["Chronomètre", "off"], ["Minuteur", "on"],
+        ["Maths", "on"], ["Temps", "on"], ["Snake", "on"], ["Échecs", "on"],
       ];
       let y = 66;
       for (const [label, kind] of rows) {
@@ -256,14 +255,6 @@ LW.Preview = (function () {
       return;
     }
 
-    if (view === "horloge") {
-      panel(ctx, glass, 40, 60, 240, 110, r);
-      text(ctx, "10:09", 150, 132, { size: 58, color: accent, font, align: "center", shadow, weight: 300 });
-      text(ctx, "36", 247, 132, { size: 22, color: accent, font, align: "center", shadow });
-      text(ctx, "mercredi 4 novembre", 160, 156, { size: 12, color: dim, font, align: "center", shadow });
-      return;
-    }
-
     // Accueil : carrousel.
     statusBar();
     // Tuile suivante (à droite).
@@ -296,8 +287,8 @@ LW.Preview = (function () {
     clockIcon(ctx, tx + ts / 2, ty + ts / 2, 28, "#fff");
     // Étiquette en verre.
     panel(ctx, glass, 82, 168, 156, 46, r);
-    text(ctx, "Horloge", 160, 188, { size: 16, color: txt, font, align: "center", shadow });
-    text(ctx, "L'heure, à votre façon", 160, 206, { size: 9.5, color: dim, font, align: "center", shadow });
+    text(ctx, "Temps", 160, 188, { size: 16, color: txt, font, align: "center", shadow });
+    text(ctx, "Le temps, à votre façon", 160, 206, { size: 9.5, color: dim, font, align: "center", shadow });
     // Points de pagination.
     for (let i = 0; i < 6; i++) {
       ctx.fillStyle = i === 0 ? accent : "rgba(255,255,255,0.35)";

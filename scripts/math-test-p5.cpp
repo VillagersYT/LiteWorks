@@ -452,6 +452,17 @@ static void plainAndAns() {
   C(Res, "e² - 1 ≈ 6,389");
   run("pi/5");
   C(Res, "A = π/5 ≈ 0,6283");
+  run("6.67430*10^-11");
+  C(Res, "A ≈ 6,6743×10⁻¹¹");
+  ANS("6.6743*10^(-11)");
+  run("299792458");
+  C(Res, "A = 299792458");
+  ANS("299792458");
+  run("6.02214076*10^23");
+  C(Res, "A ≈ 6,022141×10²³");
+  ANS("6.022141*10^(23)");
+  run("1/(6.62607015*10^-34)");
+  OK();
   run("x^2+2x+x");
   ANS("x^2+3x");
   run("factor(x^2-9)");
@@ -541,7 +552,9 @@ int main() {
   for (int i = 0; i < commandCount(); i++) {
     const CommandInfo& c = commandInfo(i);
     g_count++;
-    if (c.category >= commandCategoryCount() || strncmp(c.insert, c.name, strlen(c.name)) != 0) {
+    bool constants = c.category == commandCategoryCount() - 1;
+    if (c.category >= commandCategoryCount() ||
+        (!constants && strncmp(c.insert, c.name, strlen(c.name)) != 0)) {
       printf("!!!! ÉCHEC catalogue : %s\n", c.name);
       g_fail++;
     }

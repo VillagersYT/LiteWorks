@@ -12,8 +12,8 @@ namespace {
 
 const char* const kModes[] = {"Contre l'ordi", "Deux joueurs"};
 const char* const kLevels[] = {"Facile", "Moyen", "Difficile"};
-const char* const kPoints[] = {"5 points", "7 points", "11 points"};
-const int kPointValues[] = {5, 7, 11};
+const char* const kPoints[] = {"3 points", "5 points", "7 points", "11 points"};
+const int kPointValues[] = {3, 5, 7, 11};
 enum { kActPlay = 1 };
 
 class PongGame final : public MiniGame {
@@ -131,7 +131,7 @@ class PongGame final : public MiniGame {
     m_items[n++] = SettingItem::button("Jouer", kActPlay);
     m_items[n++] = SettingItem::choice("Mode", &m_data->pongMode, kModes, 2);
     if (m_data->pongMode == 0) m_items[n++] = SettingItem::choice("Niveau", &m_data->pongLevel, kLevels, 3);
-    m_items[n++] = SettingItem::choice("Partie en", &m_data->pongPoints, kPoints, 3);
+    m_items[n++] = SettingItem::choice("Partie en", &m_data->pongPoints, kPoints, 4);
     char* q = m_statsText;
     mgAppend(q, "Contre l'ordi : ");
     mgAppendInt(q, m_data->pong.wins);
@@ -147,7 +147,7 @@ class PongGame final : public MiniGame {
   void newMatch() {
     m_mode = clamp(m_data->pongMode, 0, 1);
     m_level = clamp(m_data->pongLevel, 0, 2);
-    m_target = kPointValues[clamp(m_data->pongPoints, 0, 2)];
+    m_target = kPointValues[clamp(m_data->pongPoints, 0, 3)];
     m_score[0] = m_score[1] = 0;
     m_pad[0] = m_pad[1] = (kTop + kBottom) / 2.0f;
     serve(mgRandom() & 1);

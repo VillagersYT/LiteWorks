@@ -10,7 +10,8 @@ namespace lw {
 
 namespace {
 
-const char* const kLives[] = {"3 vies", "5 vies"};
+const char* const kLives[] = {"1 vie", "3 vies", "5 vies"};
+const int kLifeCounts[] = {1, 3, 5};
 enum { kActPlay = 1 };
 constexpr int kMaxRocks = 36, kMaxShots = 6, kMaxParticles = 44, kVerts = 8;
 constexpr float kRadius[4] = {0, 7.0f, 13.0f, 22.0f};
@@ -142,7 +143,7 @@ class AsteroGame final : public MiniGame {
   void buildMenu() {
     int n = 0;
     m_items[n++] = SettingItem::button("Jouer", kActPlay);
-    m_items[n++] = SettingItem::choice("Vies", &m_data2->asteroLives, kLives, 2);
+    m_items[n++] = SettingItem::choice("Vies", &m_data2->asteroLives, kLives, 3);
     char* q = m_bestText;
     mgAppend(q, "Record : ");
     mgAppendInt(q, m_data2->asteroBest);
@@ -154,7 +155,9 @@ class AsteroGame final : public MiniGame {
   }
 
   void newGame() {
-    m_lives = m_data2->asteroLives ? 5 : 3;
+    int livesIndex = clamp(m_data2->asteroLives, 0, 2);
+    m_lives = kLifeCounts[livesIndex];
+    m_singleLife = livesIndex == 0;
     m_score = 0;
     m_nextLife = 10000;
     m_wave = 0;
@@ -411,7 +414,7 @@ class AsteroGame final : public MiniGame {
     static const int kPoints[4] = {0, 100, 50, 20};
     m_score += kPoints[r.size];
     if (m_score >= m_nextLife) {
-      m_lives++;
+      if (!m_singleLife) m_lives++;
       m_nextLife += 10000;
     }
     burst(r.x, r.y, 4 + r.size * 3, kRockColor, 50.0f + r.size * 10.0f);
@@ -509,7 +512,7 @@ class AsteroGame final : public MiniGame {
   // Vaisseau.
   float m_x = 160, m_y = 120, m_vx = 0, m_vy = 0, m_angle = 0;
   float m_cooldown = 0, m_jumpCooldown = 0, m_shieldMs = 0, m_deadMs = 0;
-  bool m_alive = true, m_thrust = false, m_record = false;
+  bool m_alive = true, m_thrust = false, m_record = false, m_singleLife = false;
   // Partie.
   int m_lives = 3, m_score = 0, m_nextLife = 10000, m_wave = 0;
   float m_bannerMs = 0, m_waveWaitMs = 0;

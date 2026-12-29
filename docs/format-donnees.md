@@ -108,10 +108,10 @@ de la section. Clé inconnue : ignorée.
 
 | Clé | Longueur | Valeur |
 |---|---|---|
-| 1 | 4 | u32 : extensions intégrées **installées** (bit 0 Horloge, 1 Snake, 2 Chronomètre, 3 Minuteur, 4 Compte à rebours, 5 Maths, 6 Échecs, 7 Puissance 4, 8 2048, 9 Démineur, 10 Sudoku, 11 Morpion, 12 Blocs, 13 Casse-briques, 14 Pong, 15 Envol, 16 Esquive, 17 Solitaire, 18 Dames, 19 Bataille navale, 20 Reversi, 21 Code secret, 22 Taquin, 23 Pendu, 24 Mémoire, 25 Astéro, 26 Python, 27 Bloc-notes, 28 Fiches, 29 Convertisseur). Une extension non installée n'apparaît ni sur l'accueil ni dans Paramètres. Absent : toutes. |
-| 2 | 4 | u32 : extensions intégrées **activées par défaut** (avant toute sauvegarde). Absent : toutes sauf l'Horloge. |
+| 1 | 4 | u32 : extensions intégrées **installées** (bit 0 Maths, 1 Temps — minuteur et chronomètre —, 2 Snake, 3 Échecs, 4 Puissance 4, 5 2048, 6 Démineur, 7 Sudoku, 8 Morpion, 9 Blocs, 10 Casse-briques, 11 Pong, 12 Envol, 13 Esquive, 14 Solitaire, 15 Dames, 16 Bataille navale, 17 Reversi, 18 Code secret, 19 Taquin, 20 Pendu, 21 Mémoire, 22 Astéro, 23 Python, 24 Bloc-notes, 25 Fiches, 26 Convertisseur). Une extension non installée n'apparaît ni sur l'accueil ni dans Paramètres. Absent : toutes. |
+| 2 | 4 | u32 : extensions intégrées **activées par défaut** (avant toute sauvegarde). Absent : toutes. |
 | 3 | n | nom du paquet (UTF-8, affiché dans À propos) |
-| 4 | 4 | u32 : nombre d'extensions intégrées décrites par les clés 1 et 2 (10 en v0.9, 20 avec les 10 premiers mini-jeux, 26 depuis la v1.1, 27 avec la console Python, 28 avec le Bloc-notes, 30 avec Fiches et Convertisseur). Absent alors que 1 ou 2 est présente : 6 (fichier d'avant les jeux). Les extensions au-delà de ce nombre sont installées et activées. |
+| 4 | 4 | u32 : nombre d'extensions intégrées décrites par les clés 1 et 2 (10 en v0.9, 20 avec les 10 premiers mini-jeux, 26 depuis la v1.1, 27 avec la console Python, 28 avec le Bloc-notes, 30 avec Fiches et Convertisseur, 27 depuis l'app Temps unique et Maths en tête). Absent alors que 1 ou 2 est présente : 6 (fichier d'avant les jeux). Les extensions au-delà de ce nombre sont installées et activées. Un fichier à l'ancienne disposition (30, avec Horloge/Chronomètre/Minuteur/Compte à rebours séparés, supprimés depuis) est converti à la lecture : Temps est installée/activée si le Minuteur ou le Chronomètre l'était. |
 
 ## Section PLUG
 

@@ -15,14 +15,14 @@ for ((i = 0; i < ${#ALL[@]}; i += 4)); do
   for t in "${ALL[@]:i:4}"; do cp -r "library/themes/$t" "$dir/themes/"; done
   n=$(ls "$dir/themes" | wc -l)
   node scripts/pack-themes.js "$dir/themes" "$dir/data.bin" >/dev/null
-  # Paramètres = 7e tuile (touche 7, sans Horloge ni plugins) ; dans Paramètres, Thèmes
+  # Paramètres = 6e tuile (touche 6, sans plugins) ; dans Paramètres, Thèmes
   # est la 1re ligne (OK l'ouvre) ; les thèmes de la bibliothèque suivent les
   # 5 intégrés.
   S=""
   T=1500
   for ((k = 0; k < n; k++)); do
-    # 1er passage : 9 puis → glisse jusqu'à Paramètres ; ensuite on y est déjà.
-    if ((k == 0)); then S+=" $T:8"; fi
+    # 1er passage : touche Paramètres ; ensuite on y est déjà.
+    if ((k == 0)); then S+=" $T:6"; fi
     S+=" $((T + 2300)):ok $((T + 3400)):ok"
     T=$((T + 4400))
     # La liste s'ouvre sur le thème courant : on remonte en haut d'abord.

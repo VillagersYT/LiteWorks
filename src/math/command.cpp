@@ -439,6 +439,46 @@ bool matrixExpr(const char* s) {
   return true;
 }
 
+// Notation scientifique ou exposant hors de la plage du moteur exact
+// (Puissance 10 explicite, ou exposant négatif / supérieur à 20).
+bool wideNumeric(const char* s) {
+  for (const char* p = s; *p; p++) {
+    if (*p == '*') {
+      const char* q = p + 1;
+      while (*q == ' ') q++;
+      if (q[0] == '1' && q[1] == '0') {
+        q += 2;
+        while (*q == ' ') q++;
+        if (*q == '^') return true;
+      }
+    }
+    if (*p != '^') continue;
+    const char* q = p + 1;
+    while (*q == ' ') q++;
+    if (*q == '(') {
+      q++;
+      while (*q == ' ') q++;
+    }
+    if (*q == '-') return true;
+    if (*q == '+') q++;
+    int value = 0, digits = 0;
+    while (*q >= '0' && *q <= '9') {
+      if (value < 1000) value = value * 10 + (*q - '0');
+      digits++;
+      q++;
+    }
+    if (digits && value > 20) return true;
+  }
+  return false;
+}
+
+// Valeur trop petite ou trop grande pour un affichage décimal ordinaire :
+// la console l'écrit alors en notation scientifique.
+bool extremeValue(double v) {
+  double a = v < 0 ? -v : v;
+  return a >= 1e9 || (a != 0 && a < 1e-4);
+}
+
 void plainExpr(const char* s) {
   if (matrixExpr(s)) return;
   int len = (int)strlen(s);
@@ -476,7 +516,7 @@ void plainExpr(const char* s) {
       if (r) answerAfterEq(r);
       return;
     }
-    if (!sc.expln && !sc.pi && !sc.sqrt) {
+    if (!sc.expln && !sc.pi && !sc.sqrt && !wideNumeric(s)) {
       runFractions(s);
       if (failed()) return;
       const char* r = findResult("A = ");
@@ -489,7 +529,7 @@ void plainExpr(const char* s) {
       p4::Slice sl = {s, len};
       if (!p4::parseVal(sl, v, 0, nullptr)) return;
       Line l;
-      if (v.pi == 0 && v.m.ok) {
+      if (v.pi == 0 && v.m.ok && !extremeValue(v.m.v)) {
         l.s("A");
         p4::putEq(l, v.m, 4);
         emit(Kind::Result, l);
@@ -1412,10 +1452,11 @@ struct Cmd {
   int8_t info;  // index du catalogue (aide pour les erreurs)
 };
 
-enum : uint8_t { kAlg, kAna, kSuit, kArith, kCplx, kMat, kGeo, kProba };
+enum : uint8_t { kAlg, kAna, kSuit, kArith, kCplx, kMat, kGeo, kProba, kConst };
 
 const char* const kCategories[] = {"Algèbre",   "Analyse",  "Suites",     "Arithmétique",
-                                   "Complexes", "Matrices", "Géométrie",  "Probabilités"};
+                                   "Complexes", "Matrices", "Géométrie",  "Probabilités",
+                                   "Constantes"};
 
 const CommandInfo kInfo[] = {
     // Algèbre
@@ -1428,15 +1469,15 @@ const CommandInfo kInfo[] = {
      "Résout équations, inéquations (quotients compris) et systèmes linéaires", "solve(x^2-5x+6=0)", kAlg},
     {"partfrac", "partfrac(", "partfrac(fraction)", "Décomposition en éléments simples", "partfrac(1/(x^2-1))",
      kAlg},
-    {"quadratic", "quadratic(", "quadratic(ax^2+bx+c)", "Étude du second degré (alias : etude2)",
-     "quadratic(2x^2-4x-6)", kAlg},
+    {"quadratic", "quadratic(", "quadratic(ax^2+bx+c)",
+     "Étude complète du trinôme : Δ, racines, formes, signe (alias : etude2)", "quadratic(2x^2-4x-6)", kAlg},
     {"csolve", "csolve(", "csolve(équation)", "Résout dans ℂ (z^2+2z+5=0, z^3=1)", "csolve(z^2+2z+5=0)", kAlg},
     // Analyse
-    {"diff", "diff(", "diff(f)", "Dérivée pas à pas (alias : derivee)", "diff(x*e^x)", kAna},
-    {"tabvar", "tabvar(", "tabvar(f)", "Signe de f' et tableau de variations", "tabvar(x^3-3x)", kAna},
+    {"diff", "diff(", "diff(f)", "Dérivée et variations, pas à pas (alias : derivee)", "diff(x*e^x)", kAna},
+    {"tabvar", "tabvar(", "tabvar(f)", "Dérivée, signe de f' et tableau de variations", "tabvar(x^3-3x)", kAna},
     {"tangent", "tangent(", "tangent(f,a)", "Tangente au point d'abscisse a", "tangent(x^2,1)", kAna},
-    {"limit", "limit(", "limit(f,x,a)", "Limite en a, +inf ou -inf (alias : limite)", "limit((x^2-1)/(x-1),x,1)",
-     kAna},
+    {"limit", "limit(", "limit(f,x,a) ou limit(f,a)", "Limite en a, +inf ou -inf (alias : limite)",
+     "limit((x^2-1)/(x-1),x,1)", kAna},
     {"integrate", "integrate(", "integrate(f) ou int(f,x,a,b)",
      "Primitive (par parties, fractions) ; intégrale entre a et b", "int(x*e^x,x,0,1)", kAna},
     {"desolve", "desolve(", "desolve(y'=ay+b, y(x0)=y0)", "Équation différentielle y' = ay + b",
@@ -1444,12 +1485,13 @@ const CommandInfo kInfo[] = {
     {"taylor", "taylor(", "taylor(f,x,a,n)", "Développement limité à l'ordre n (alias : series, dl)",
      "taylor(e^x,x,0,3)", kAna},
     // Suites
-    {"suite", "suite(", "suite(u(n+1)=a*u(n)+b, u(0)=c) ou suite(u(n)=f(n))",
+    {"suite", "suite(", "suite(u(n+1)=…,u(0)=c) ou suite(u(n)=f(n))",
      "Nature, forme explicite, termes, sens de variation, limite", "suite(u(n+1)=0.5u(n)+3,u(0)=1)", kSuit},
-    {"seuil", "seuil(", "seuil(u(n+1)=…, u(0)=c, A)", "Plus petit n tel que u(n) > A (ou < A : seuil(…,<A))",
+    {"seuil", "seuil(", "seuil(u(n+1)=…, u(0)=c, A)",
+     "Plus petit n tel que u(n) > A (ou < A : seuil(…,<A)) ; u(n)=f(n) accepté",
      "seuil(u(n+1)=1.1u(n),u(0)=100,200)", kSuit},
-    {"somme", "somme(", "somme(u(n+1)=…, u(0)=c, N)", "Somme des termes jusqu'à u(N) (formules)",
-     "somme(u(n+1)=u(n)+3,u(0)=1,10)", kSuit},
+    {"somme", "somme(", "somme(u(n+1)=…, u(0)=c, N)",
+     "Somme des termes jusqu'à u(N) (formules) ; u(n)=f(n) accepté", "somme(u(n+1)=u(n)+3,u(0)=1,10)", kSuit},
     {"seq", "seq(", "seq(f(n),n,a,b)", "Liste des termes de a à b", "seq(n^2,n,0,5)", kSuit},
     // Arithmétique
     {"gcd", "gcd(", "gcd(a,b)", "PGCD par l'algorithme d'Euclide (alias : pgcd)", "gcd(252,198)", kArith},
@@ -1462,14 +1504,15 @@ const CommandInfo kInfo[] = {
     {"inv", "inv(", "inv(a,m) ou inv(A)", "Inverse modulo m, ou inverse d'une matrice", "inv(3,7)", kArith},
     {"irem", "irem(", "irem(a,b)", "Reste de la division euclidienne (alias : mod)", "irem(100,7)", kArith},
     {"iquo", "iquo(", "iquo(a,b)", "Quotient de la division euclidienne", "iquo(100,7)", kArith},
-    {"arith", "arith(", "arith(texte)", "Outil Arithmétique (congruences, ax+by=c…)", "arith(3x=4[7])", kArith},
+    {"arith", "arith(", "arith(texte)", "Congruences, Bézout, ax+by=c", "arith(3x=4[7])", kArith},
     // Complexes
     {"re", "re(", "re(z)", "Partie réelle", "re((1+i)/(2-i))", kCplx},
     {"im", "im(", "im(z)", "Partie imaginaire", "im((1+i)/(2-i))", kCplx},
-    {"abs", "abs(", "abs(z)", "Module (alias : module)", "abs(3+4i)", kCplx},
-    {"arg", "arg(", "arg(z)", "Argument", "arg(1+i)", kCplx},
-    {"conj", "conj(", "conj(z)", "Conjugué", "conj(2+3i)", kCplx},
-    {"polar", "polar(", "polar(z)", "Forme exponentielle (alias : expo)", "polar(1+i)", kCplx},
+    {"abs", "abs(", "abs(x)", "Valeur absolue d'un réel ou module d'un complexe (alias : module)", "abs(-3)",
+     kCplx},
+    {"arg", "arg(", "arg(z)", "Argument d'un complexe (modulo 2π)", "arg(1+i)", kCplx},
+    {"conj", "conj(", "conj(z)", "Conjugué d'un complexe", "conj(2+3i)", kCplx},
+    {"polar", "polar(", "polar(z)", "Forme exponentielle r·e^(iθ) (alias : expo)", "polar(1+i)", kCplx},
     // Matrices
     {"det", "det(", "det(A)", "Déterminant", "det([1,2;3,4])", kMat},
     {"transpose", "transpose(", "transpose(A)", "Transposée", "transpose([1,2;3,4])", kMat},
@@ -1479,29 +1522,70 @@ const CommandInfo kInfo[] = {
     {"eigenvals", "eigenvals(", "eigenvals(A)", "Valeurs propres d'une matrice 2×2 (alias : valp)",
      "eigenvals([2,1;1,2])", kMat},
     // Géométrie
-    {"trigo", "trigo(", "trigo(angle) ou trigo(cos(x)=1/2)", "Valeurs exactes, équations trigonométriques",
-     "trigo(5pi/6)", kGeo},
-    {"triangle", "triangle(", "triangle(côtés,angles,thalès)", "Pythagore, Al-Kashi, trigonométrie, Thalès",
+    {"trigo", "trigo(", "trigo(angle) ou trigo(cos(x)=1/2)",
+     "Valeurs exactes, degrés/radians, équations trigonométriques", "trigo(5pi/6)", kGeo},
+    {"triangle", "triangle(", "triangle(côtés,angles,thalès)",
+     "BC;AC;AB ; A;B;C (? = inconnu) ; Pythagore, Al-Kashi, sinus, aire, périmètre, Thalès",
      "triangle(3;4;?,;;90)", kGeo},
-    {"distance", "distance(", "distance(A,B)", "Distance AB", "distance([1,2],[4,6])", kGeo},
-    {"milieu", "milieu(", "milieu(A,B)", "Milieu de [AB]", "milieu([1,2],[4,6])", kGeo},
-    {"droite", "droite(", "droite(A,B)", "Équation de la droite (AB) (ou 2 équations : intersection)",
-     "droite([0,1],[2,5])", kGeo},
-    {"vecteur", "vecteur(", "vecteur(A,B,C)", "Vecteurs, colinéarité, produit scalaire", "vecteur([0,0],[4,0],[0,3])",
+    {"distance", "distance(", "distance(A,B)", "Distance AB (points [x,y] ou x;y)", "distance([1,2],[4,6])",
      kGeo},
-    {"cercle", "cercle(", "cercle(centre,rayon)", "Équation d'un cercle", "cercle([1,-2],3)", kGeo},
+    {"milieu", "milieu(", "milieu(A,B)", "Milieu de [AB] (points [x,y] ou x;y)", "milieu([1,2],[4,6])", kGeo},
+    {"droite", "droite(", "droite(A,B)",
+     "Équation de (AB) (points [x,y] ou x;y) ; 2 droites = intersection", "droite([0,1],[2,5])", kGeo},
+    {"vecteur", "vecteur(", "vecteur(A,B,C)",
+     "Vecteur AB, angle, colinéarité, produit scalaire (points [x,y] ou x;y)",
+     "vecteur([0,0],[4,0],[0,3])", kGeo},
+    {"cercle", "cercle(", "cercle(centre,rayon)", "Équation d'un cercle (centre [x,y] ou x;y, rayon)",
+     "cercle([1,-2],3)", kGeo},
     // Probabilités
-    {"binomial", "binomial(", "binomial(n,k,p) ou binomial(n,p)", "P(X = k) pour X ~ B(n ; p) ; E, V, σ",
+    {"binomial", "binomial(", "binomial(n,k,p) ou binomial(n,p)", "P(X = k) avec (n,k,p) ; E, V, σ avec (n,p)",
      "binomial(10,3,1/2)", kProba},
-    {"binomcdf", "binomcdf(", "binomcdf(n,p,a,b)", "P(a ≤ X ≤ b) (ou P(X ≤ b) avec 3 arguments)",
-     "binomcdf(10,1/2,0,3)", kProba},
+    {"binomcdf", "binomcdf(", "binomcdf(n,p,a,b) ou binomcdf(n,p,b)",
+     "P(a ≤ X ≤ b) (ou P(X ≤ b) avec 3 arguments)", "binomcdf(10,1/2,0,3)", kProba},
     {"comb", "comb(", "comb(n,k)", "Nombre de combinaisons (alias : nCr)", "comb(5,2)", kProba},
     {"perm", "perm(", "perm(n,k)", "Arrangements n!/(n-k)! (alias : nPr)", "perm(5,2)", kProba},
-    {"factorial", "factorial(", "factorial(n)", "Factorielle (ou n!)", "factorial(6)", kProba},
+    {"factorial", "factorial(", "factorial(n)", "Factorielle n!", "factorial(6)", kProba},
     {"loi", "loi(", "loi([x1,x2,…],[p1,p2,…])", "Loi discrète : espérance, variance, écart type",
      "loi([0,1,2],[1/4,1/2,1/4])", kProba},
     {"arbre", "arbre(", "arbre(p(A),pA(B),pnonA(B))", "Probabilités totales et formule de Bayes",
      "arbre(0.3,0.9,0.2)", kProba},
+    // Constantes (OK insère la valeur ; catalogue de référence)
+    {"c (lumière)", "299792458", "2,99792458×10⁸ m/s", "Vitesse de la lumière dans le vide", "299792458",
+     kConst},
+    {"G (gravitation)", "6.67430*10^-11", "6,67430×10⁻¹¹ N·m²/kg²", "Constante de gravitation universelle",
+     "6.67430*10^-11", kConst},
+    {"g (pesanteur)", "9.80665", "9,80665 m/s²", "Accélération de la pesanteur (Terre)", "9.80665", kConst},
+    {"h (Planck)", "6.62607015*10^-34", "6,62607015×10⁻³⁴ J·s", "Constante de Planck", "6.62607015*10^-34",
+     kConst},
+    {"kB (Boltzmann)", "1.380649*10^-23", "1,380649×10⁻²³ J/K", "Constante de Boltzmann", "1.380649*10^-23",
+     kConst},
+    {"e (charge)", "1.602176634*10^-19", "1,602176634×10⁻¹⁹ C", "Charge élémentaire (électron, proton)",
+     "1.602176634*10^-19", kConst},
+    {"me (électron)", "9.1093837015*10^-31", "9,1093837015×10⁻³¹ kg", "Masse de l'électron au repos",
+     "9.1093837015*10^-31", kConst},
+    {"mp (proton)", "1.67262192369*10^-27", "1,67262192369×10⁻²⁷ kg", "Masse du proton",
+     "1.67262192369*10^-27", kConst},
+    {"mn (neutron)", "1.67492749804*10^-27", "1,67492749804×10⁻²⁷ kg", "Masse du neutron",
+     "1.67492749804*10^-27", kConst},
+    {"u (masse atomique)", "1.6605390666*10^-27", "1,6605390666×10⁻²⁷ kg",
+     "Unité de masse atomique unifiée (1/12 du carbone 12)", "1.6605390666*10^-27", kConst},
+    {"ε₀ (permittivité)", "8.8541878128*10^-12", "8,8541878128×10⁻¹² F/m",
+     "Permittivité du vide (constante diélectrique)", "8.8541878128*10^-12", kConst},
+    {"µ₀ (perméabilité)", "1.25663706212*10^-6", "1,25663706212×10⁻⁶ H/m",
+     "Perméabilité magnétique du vide", "1.25663706212*10^-6", kConst},
+    {"k (Coulomb)", "8.9875517923*10^9", "8,9875517923×10⁹ N·m²/C²", "Constante de Coulomb : 1/(4πε₀)",
+     "8.9875517923*10^9", kConst},
+    {"σ (Stefan-Boltzmann)", "5.670374419*10^-8", "5,670374419×10⁻⁸ W/(m²·K⁴)",
+     "Constante de Stefan-Boltzmann (rayonnement)", "5.670374419*10^-8", kConst},
+    {"NA (Avogadro)", "6.02214076*10^23", "6,02214076×10²³ mol⁻¹", "Nombre d'Avogadro (entités par mole)",
+     "6.02214076*10^23", kConst},
+    {"R (gaz parfaits)", "8.314462618", "8,314462618 J/(mol·K)", "Constante des gaz parfaits (R = NA × kB)",
+     "8.314462618", kConst},
+    {"F (Faraday)", "96485.33212", "9,648533212×10⁴ C/mol", "Constante de Faraday (charge d'une mole d'électrons)",
+     "96485.33212", kConst},
+    {"Vm (volume molaire)", "22.414", "22,414 L/mol (0 °C, 1013 hPa)", "Volume molaire d'un gaz parfait aux CNTP",
+     "22.414", kConst},
+    {"atm (pression)", "101325", "101 325 Pa", "Pression atmosphérique normale (1 atm)", "101325", kConst},
 };
 constexpr int kInfoCount = (int)(sizeof kInfo / sizeof kInfo[0]);
 

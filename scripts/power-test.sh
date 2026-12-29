@@ -12,7 +12,7 @@ make sim -j8 >/dev/null
 mkdir -p output/power-test
 cd output/power-test
 rm -f ./*.bmp storage*.bin
-export SDL_VIDEODRIVER=offscreen LW_THEMES=../themes.bin LW_STORAGE=storage.bin LW_EXTENSIONS=31 LW_FLAT_HOME=1
+export SDL_VIDEODRIVER=offscreen LW_THEMES=../themes.bin LW_STORAGE=storage.bin LW_EXTENSIONS=3 LW_FLAT_HOME=1
 run() { LW_SCRIPT="$1" timeout 400 ../sim/liteworks | grep -E "Capture" || true; }
 run "1500:onoff 2600:shot:A1-reel-visible.bmp 2700:quit"
 LW_SUSPEND_FAILS=1 run "1500:onoff 2300:shot:C1-repli-noir.bmp 2400:onoff 3100:shot:C2-visible.bmp 3200:quit"
@@ -21,9 +21,9 @@ run "2000:shot:D-relance-apres-menu.bmp 2100:quit"
 
 # B : mode écran éteint (espace de fichiers séparé).
 export LW_STORAGE=storage-b.bin
-# Paramètres (5 à droite) > « Veille (ON/OFF) » (14 fois bas) > Écran éteint.
-S="1000:right 1100:right 1200:right 1300:right 1400:right 1500:ok"
-for i in $(seq 0 13); do S+=" $((2100 + i * 100)):down"; done
+# Paramètres (2 à droite) > « Veille (ON/OFF) » (7 fois bas) > Écran éteint.
+S="1000:right 1100:right 1200:ok"
+for i in $(seq 0 6); do S+=" $((2100 + i * 100)):down"; done
 S+=" 4200:right 4600:shot:B0-reglage.bmp 4700:back 5000:back"
 T=6000
 S+=" $T:onoff $((T + 600)):shot:B1-noir.bmp"
