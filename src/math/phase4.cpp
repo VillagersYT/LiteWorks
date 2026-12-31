@@ -19,9 +19,9 @@ void phase4Run(Tool tool, const char* const fields[kMaxFields]) {
 
 const char* phase4Name(Tool tool) {
   switch (tool) {
-    case Tool::Triangle: return "Triangles";
-    case Tool::Trigonometry: return "Trigonométrie";
-    case Tool::Vectors: return "Vecteurs et droites";
+    case Tool::Triangle: return "Résoudre un triangle";
+    case Tool::Trigonometry: return "Angles et équations trigonométriques";
+    case Tool::Vectors: return "Points, vecteurs et droites";
     default: return "";
   }
 }

@@ -92,18 +92,18 @@ const char* toolName(Tool tool) {
   if (isPhase3Tool(tool)) return phase3Name(tool);
   if (isPhase4Tool(tool)) return phase4Name(tool);
   switch (tool) {
-    case Tool::Expand: return "Développer";
-    case Tool::Factor: return "Factoriser";
-    case Tool::Solve: return "Résoudre";
-    case Tool::Quadratic: return "Second degré";
-    case Tool::Fractions: return "Fractions";
-    case Tool::Percentages: return "Pourcentages";
-    case Tool::Derivative: return "Dérivée et variations";
-    case Tool::Tangent: return "Tangente";
-    case Tool::Primitive: return "Primitive et intégrale";
-    case Tool::Differential: return "Équation différentielle";
-    case Tool::ExpLn: return "Équations exp et ln";
-    case Tool::Limits: return "Limites";
+    case Tool::Expand: return "Développer une expression";
+    case Tool::Factor: return "Factoriser une expression";
+    case Tool::Solve: return "Résoudre une équation ou une inéquation";
+    case Tool::Quadratic: return "Étudier un trinôme du second degré";
+    case Tool::Fractions: return "Calculer avec des fractions";
+    case Tool::Percentages: return "Calculer des pourcentages";
+    case Tool::Derivative: return "Dériver et étudier les variations";
+    case Tool::Tangent: return "Déterminer la tangente";
+    case Tool::Primitive: return "Trouver une primitive ou une intégrale";
+    case Tool::Differential: return "Résoudre une équation différentielle";
+    case Tool::ExpLn: return "Résoudre une équation exp/ln";
+    case Tool::Limits: return "Calculer une limite";
     default: return "";
   }
 }

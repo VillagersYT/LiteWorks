@@ -36,10 +36,20 @@ class MathsApp final : public App {
 
  private:
   enum class Screen : uint8_t { Menu, Input, Result, Console };
-  static constexpr int kConsoleAction = 100;  // entrée « Console » du menu
+  static constexpr int kConsoleAction = 100;     // entrée « Console » du menu
+  static constexpr int kMergedSolveAction = 101;  // solveur polynomial ou exp/ln selon la saisie
+  static constexpr int kCategoryAction = 200;    // actions 200 à 203 : catégories racine
+  enum MenuCategory : uint8_t {
+    kCalculationsCategory,
+    kFunctionsCategory,
+    kGeometryCategory,
+    kAdvancedCategory,
+    kCategoryCount
+  };
+  static constexpr int kRootMenuItems = kCategoryCount + 1;  // console + catégories
+  static constexpr int kCategoryMenuItems = 5;  // maximum : Calculs et équations, Fonctions
   static constexpr int kToolCount = (int)math::Tool::kCount;
   static constexpr int kPercentModes = (int)math::PercentMode::kCount;
-  static constexpr int kMenuItems = 27;
   // Champs 2 et 3 des outils à plusieurs champs (phases 2 à 4).
   static constexpr int kExtraFields = 2 * (kToolCount - (int)math::Tool::Derivative);
 
@@ -59,6 +69,8 @@ class MathsApp final : public App {
   static constexpr uint8_t kTruncatedItem = 255;
 
   void openMenu(bool keepCursor);
+  void openCategory(int category);
+  void buildCategoryItems();
   void openInput(math::Tool tool);
   void openConsole();
   void compute();
@@ -80,14 +92,22 @@ class MathsApp final : public App {
   void drawSignTable(Canvas& c, const Palette& p, const math::SignTable& t, int y, uint8_t a) const;
   void drawVarTable(Canvas& c, const Palette& p, const math::VariationTable& t, int y, uint8_t a) const;
   void drawTitle(Canvas& c, const Palette& p, const char* title, uint8_t a) const;
+  const char* menuTitle() const;
+  const char* toolTitle() const;
+  const char* toolExample() const;
 
   Screen m_screen = Screen::Menu;
   float m_screenTime = 0;
   math::Tool m_tool = math::Tool::Expand;
+  bool m_mergedSolve = false;  // entrée unique : Solve ou ExpLn détecté à la validation
 
-  SettingItem m_menuItems[kMenuItems];
-  int m_menuCount = 0;
-  SettingsList m_menu;
+  SettingItem m_rootItems[kRootMenuItems];
+  int m_rootCount = 0;
+  SettingItem m_categoryItems[kCategoryMenuItems];
+  int m_categoryCount = 0;
+  SettingsList m_menu;     // racine : conserve son curseur pendant un sous-menu
+  SettingsList m_submenu;  // catégorie active : conserve son curseur pendant une saisie
+  int m_menuCategory = -1;  // -1 = racine
   bool m_menuReady = false;
 
   // Saisies gardées en mémoire (une par outil, deux champs pour les %).

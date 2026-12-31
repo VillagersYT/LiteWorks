@@ -20,9 +20,9 @@ void phase3Run(Tool tool, const char* const fields[kMaxFields]) {
 
 const char* phase3Name(Tool tool) {
   switch (tool) {
-    case Tool::Arithmetic: return "Arithmétique";
-    case Tool::Complex: return "Nombres complexes";
-    case Tool::Matrix: return "Matrices";
+    case Tool::Arithmetic: return "PGCD, diviseurs et congruences";
+    case Tool::Complex: return "Calculer avec des nombres complexes";
+    case Tool::Matrix: return "Matrices et systèmes AX = B";
     default: return "";
   }
 }

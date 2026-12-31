@@ -28,7 +28,33 @@ constexpr float kEditorX = 26, kEditorW = 268, kEditorH = 34;
 
 constexpr uint32_t kErrorColor = 0xEF4444;
 
+constexpr const char* kCategoryNames[] = {
+    "Calculs et équations",
+    "Fonctions",
+    "Géométrie",
+    "Algèbre avancée",
+};
+
 bool isPercent(Tool t) { return t == Tool::Percentages; }
+
+// L'entrée unique « Résoudre » utilise le solveur symbolique pour les
+// exponentielles et logarithmes, et le solveur polynomial sinon.
+bool needsExpLnSolver(const char* text) {
+  for (int i = 0; text[i]; i++) {
+    if (text[i] == 'e' && text[i + 1] == '^' && text[i + 2] == '(') return true;
+    if (text[i] == 'l' && text[i + 1] == 'n' && text[i + 2] == '(') return true;
+    if (text[i] == 'e' && text[i + 1] == 'x' && text[i + 2] == 'p' && text[i + 3] == '(') return true;
+  }
+  return false;
+}
+
+bool hasRelation(const char* text) {
+  for (int i = 0; text[i]; i++) {
+    char c = text[i];
+    if (c == '=' || c == '<' || c == '>' || c == math::kLessEqual || c == math::kGreaterEqual) return true;
+  }
+  return false;
+}
 
 // Boîtes à outils des outils d'analyse.
 using Entry = MathEditor::PaletteEntry;
@@ -43,8 +69,9 @@ constexpr Entry kFunctionPalette[] = {
 constexpr Entry kValuePalette[] = {{"e", "e"}, {"e^(", "e^"}, {"ln(", "ln"}, {kSqrtParen, "√"}};
 constexpr Entry kPointPalette[] = {{kPlusInf, "+∞"}, {kMinusInf, "-∞"}, {"e", "e"}, {"ln(", "ln"}};
 constexpr Entry kOdePalette[] = {{"y'", "y'"}, {"y", "y"}, {"=", "="}, {"e", "e"}};
-constexpr Entry kExpLnPalette[] = {
-    {"=", "="}, {"<", "<"}, {">", ">"}, {kLe, "≤"}, {kGe, "≥"}, {"e", "e"}, {"e^(", "e^"}, {"ln(", "ln"},
+// e^x et ln sont des touches dédiées : inutile de les répéter ici.
+constexpr Entry kEquationPalette[] = {
+    {"=", "="}, {"<", "<"}, {">", ">"}, {kLe, "≤"}, {kGe, "≥"}, {"e", "e"},
 };
 template <int N>
 constexpr int countOf(const Entry (&)[N]) {
@@ -145,29 +172,14 @@ void MathsApp::icon(Canvas& c, float cx, float cy, float size, uint8_t alpha) {
 // --- Écrans -----------------------------------------------------------------
 
 void MathsApp::enter(Shell&) {
+  m_menuCategory = -1;
   if (!m_menuReady) {
     int n = 0;
-    m_menuItems[n++] = SettingItem::button("Console (style KhiCAS)", kConsoleAction);
-    m_menuItems[n++] = SettingItem::header("Calcul littéral");
-    m_menuItems[n++] = SettingItem::button(math::toolName(Tool::Expand), 1 + (int)Tool::Expand);
-    m_menuItems[n++] = SettingItem::button(math::toolName(Tool::Factor), 1 + (int)Tool::Factor);
-    m_menuItems[n++] = SettingItem::header("Équations");
-    m_menuItems[n++] = SettingItem::button(math::toolName(Tool::Solve), 1 + (int)Tool::Solve);
-    m_menuItems[n++] = SettingItem::button(math::toolName(Tool::Quadratic), 1 + (int)Tool::Quadratic);
-    m_menuItems[n++] = SettingItem::header("Nombres");
-    m_menuItems[n++] = SettingItem::button(math::toolName(Tool::Fractions), 1 + (int)Tool::Fractions);
-    m_menuItems[n++] = SettingItem::button(math::toolName(Tool::Percentages), 1 + (int)Tool::Percentages);
-    m_menuItems[n++] = SettingItem::header("Analyse");
-    static constexpr Tool kAnalysis[] = {Tool::Derivative, Tool::Tangent, Tool::Limits,
-                                         Tool::Primitive, Tool::ExpLn, Tool::Differential};
-    for (Tool a : kAnalysis) m_menuItems[n++] = SettingItem::button(math::toolName(a), 1 + (int)a);
-    m_menuItems[n++] = SettingItem::header("Arithmétique et algèbre");
-    static constexpr Tool kPhase3[] = {Tool::Arithmetic, Tool::Complex, Tool::Matrix};
-    for (Tool a : kPhase3) m_menuItems[n++] = SettingItem::button(math::toolName(a), 1 + (int)a);
-    m_menuItems[n++] = SettingItem::header("Géométrie et trigonométrie");
-    static constexpr Tool kPhase4[] = {Tool::Triangle, Tool::Trigonometry, Tool::Vectors};
-    for (Tool a : kPhase4) m_menuItems[n++] = SettingItem::button(math::toolName(a), 1 + (int)a);
-    m_menuCount = n;
+    m_rootItems[n++] = SettingItem::button("Console", kConsoleAction);
+    for (int i = 0; i < kCategoryCount; i++) {
+      m_rootItems[n++] = SettingItem::button(kCategoryNames[i], kCategoryAction + i);
+    }
+    m_rootCount = n;
     configureEditors();
     m_console.init();
     m_menuReady = true;
@@ -185,13 +197,16 @@ void MathsApp::configureEditors() {
     e.setFunctions(true);
     e.setPalette(kValuePalette, countOf(kValuePalette));
   }
+  MathEditor& solveEditor = m_editors[(int)Tool::Solve];
+  solveEditor.setFunctions(true);  // touches physiques e^x et ln
+  solveEditor.setPalette(kEquationPalette, countOf(kEquationPalette));
   for (int i = 0; i < kToolCount; i++) {
     Tool t = (Tool)i;
     if (!math::isAnalysisTool(t)) continue;
     MathEditor& e = m_editors[i];
     e.setFunctions(true);
     if (t == Tool::ExpLn)
-      e.setPalette(kExpLnPalette, countOf(kExpLnPalette));
+      e.setPalette(kEquationPalette, countOf(kEquationPalette));
     else if (t == Tool::Differential)
       e.setPalette(kOdePalette, countOf(kOdePalette));
     else
@@ -224,23 +239,73 @@ const MathEditor& MathsApp::field(int i) const {
   return i <= 0 ? m_editors[(int)m_tool] : m_extra[extraIndex(m_tool, i)];
 }
 
+void MathsApp::buildCategoryItems() {
+  int n = 0;
+  auto add = [&](Tool tool) {
+    m_categoryItems[n++] = SettingItem::button(math::toolName(tool), 1 + (int)tool);
+  };
+  switch (m_menuCategory) {
+    case kCalculationsCategory:
+      add(Tool::Expand);
+      add(Tool::Factor);
+      m_categoryItems[n++] = SettingItem::button(math::toolName(Tool::Solve), kMergedSolveAction);
+      add(Tool::Quadratic);
+      add(Tool::Percentages);
+      break;
+    case kFunctionsCategory:
+      add(Tool::Limits);
+      add(Tool::Derivative);
+      add(Tool::Tangent);
+      add(Tool::Primitive);
+      add(Tool::Differential);
+      break;
+    case kGeometryCategory:
+      add(Tool::Triangle);
+      add(Tool::Trigonometry);
+      add(Tool::Vectors);
+      break;
+    case kAdvancedCategory:
+      add(Tool::Arithmetic);
+      add(Tool::Complex);
+      add(Tool::Matrix);
+      break;
+    default:
+      break;
+  }
+  m_categoryCount = n;
+}
+
+void MathsApp::openCategory(int category) {
+  m_menuCategory = category;
+  buildCategoryItems();
+  openMenu(false);
+}
+
 void MathsApp::openMenu(bool keepCursor) {
   m_screen = Screen::Menu;
   m_screenTime = 0;
-  m_menu.setViewport(40, 236);
-  m_menu.setItems(m_menuItems, m_menuCount, keepCursor);
+  if (m_menuCategory < 0) {
+    m_menu.setViewport(40, 236);
+    m_menu.setItems(m_rootItems, m_rootCount, keepCursor);
+  } else {
+    m_submenu.setViewport(40, 236);
+    m_submenu.setItems(m_categoryItems, m_categoryCount, keepCursor);
+  }
 }
 
 void MathsApp::openConsole() {
   m_screen = Screen::Console;
   m_screenTime = 0;
   m_fromConsole = false;
+  m_mergedSolve = false;
+  m_menuCategory = -1;
   m_console.resume();
 }
 
 void MathsApp::openInput(Tool tool) {
   m_fromConsole = false;
   m_tool = tool;
+  m_mergedSolve = false;
   m_screen = Screen::Input;
   m_screenTime = 0;
   if (isPercent(tool)) {
@@ -254,7 +319,28 @@ void MathsApp::openInput(Tool tool) {
 
 void MathsApp::compute() {
   m_report.clear();
-  if (isPercent(m_tool)) {
+  if (m_mergedSolve) {
+    const char* input = m_editors[(int)Tool::Solve].text();
+    char normalized[math::kInputCapacity + 1];
+    if (input[0] && !hasRelation(input)) {
+      int n = 0;
+      while (input[n]) n++;
+      if (n <= math::kInputCapacity - 2) {
+        for (int i = 0; i < n; i++) normalized[i] = input[i];
+        normalized[n] = '=';
+        normalized[n + 1] = '0';
+        normalized[n + 2] = 0;
+        m_editors[(int)Tool::Solve].setText(normalized);
+        input = normalized;
+      }
+    }
+    if (needsExpLnSolver(input)) {
+      const char* fields[math::kMaxFields] = {input, "", ""};
+      math::runFields(Tool::ExpLn, fields, m_report);
+    } else {
+      math::run(Tool::Solve, input, m_report);
+    }
+  } else if (isPercent(m_tool)) {
     const char* const fields[2] = {m_fields[0].text(), m_fields[1].text()};
     math::runPercent((math::PercentMode)m_percentMode, fields, m_report);
   } else if (math::isAnalysisTool(m_tool)) {
@@ -387,9 +473,19 @@ bool MathsApp::update(Shell& shell, const Input& in, uint32_t dtMs) {
   m_screenTime += (float)dtMs;
   switch (m_screen) {
     case Screen::Menu: {
-      SettingsList::Result r = m_menu.update(in, dtMs);
+      SettingsList& menu = m_menuCategory < 0 ? m_menu : m_submenu;
+      SettingsList::Result r = menu.update(in, dtMs);
+      if (r.action >= kCategoryAction && r.action < kCategoryAction + kCategoryCount) {
+        openCategory(r.action - kCategoryAction);
+        return true;
+      }
       if (r.action == kConsoleAction) {
         openConsole();
+        return true;
+      }
+      if (r.action == kMergedSolveAction) {
+        openInput(Tool::Solve);
+        m_mergedSolve = true;
         return true;
       }
       if (r.action > 0) {
@@ -397,7 +493,12 @@ bool MathsApp::update(Shell& shell, const Input& in, uint32_t dtMs) {
         return true;
       }
       if (in.pressed(Key::Back) && !r.consumedBack) {
-        finish(shell);
+        if (m_menuCategory >= 0) {
+          m_menuCategory = -1;
+          openMenu(true);
+        } else {
+          finish(shell);
+        }
         return true;
       }
       return redraw || r.redraw;
@@ -549,6 +650,18 @@ bool MathsApp::updateResult(const Input& in, uint32_t dtMs) {
 
 // --- Dessin -----------------------------------------------------------------
 
+const char* MathsApp::menuTitle() const {
+  return m_menuCategory < 0 ? "Maths" : kCategoryNames[m_menuCategory];
+}
+
+const char* MathsApp::toolTitle() const {
+  return m_mergedSolve ? math::toolName(Tool::Solve) : math::toolName(m_tool);
+}
+
+const char* MathsApp::toolExample() const {
+  return m_mergedSolve ? "x^2-5x+6=0  ou  e^(2x)=1" : math::toolHint(m_tool);
+}
+
 void MathsApp::drawTitle(Canvas& c, const Palette& p, const char* title, uint8_t a) const {
   if (Canvas::textWidth(title, 2) <= 292) {
     c.drawText(title, 18, 14, 2, p.text, a);
@@ -583,8 +696,11 @@ void MathsApp::draw(Canvas& c, const Palette& p) const {
   drawBackdrop(c, p);
   switch (m_screen) {
     case Screen::Menu:
-      c.drawText("Maths", 18, 14, 2, p.text);
-      m_menu.draw(c, p, o);
+      drawTitle(c, p, menuTitle(), 255);
+      if (m_menuCategory < 0)
+        m_menu.draw(c, p, o);
+      else
+        m_submenu.draw(c, p, o);
       return;
     case Screen::Input:
       if (isPercent(m_tool)) {
@@ -621,11 +737,11 @@ void MathsApp::drawInput(Canvas& c, const Palette& p, float o) const {
   float e = easeOutCubic(o), dy = (1.0f - e) * 10.0f;
   uint8_t a = alpha(o);
   const MathEditor& ed = m_editors[(int)m_tool];
-  drawTitle(c, p, math::toolName(m_tool), 255);
+  drawTitle(c, p, toolTitle(), 255);
   drawGlass(c, p, 14, 44 + dy, 292, 150, -1, o);
   c.drawText("Exemple :", 26, (int)(56 + dy), 1, p.textDim, a);
   char hint[Report::kTextSize];
-  mathDisplayText(math::toolHint(m_tool), hint, (int)sizeof(hint));
+  mathDisplayText(toolExample(), hint, (int)sizeof(hint));
   c.drawText(hint, 26 + Canvas::textWidth("Exemple : ", 1), (int)(56 + dy), 1, p.text, a);
   drawAlphaBadge(c, p, ed.alphaMode(), 294, 53 + dy, o);
   float boxY = 74 + dy;
@@ -633,14 +749,19 @@ void MathsApp::drawInput(Canvas& c, const Palette& p, float o) const {
   // Rappel des touches dans le panneau.
   c.drawText("Touches", 26, (int)(122 + dy), 1, p.accent, a);
   mathsui::ToolUi ui;
-  if (phaseUi(m_tool, ui) && ui.keys[0]) {
+  if (m_mergedSolve) {
+    c.drawText("x,n,t : x    e^x : e^(    ln : ln(", 26, (int)(138 + dy), 1, p.textDim, a);
+    c.drawText("Boîte à outils : = < > ≤ ≥ e", 26, (int)(151 + dy), 1, p.textDim, a);
+    c.drawText("Polynôme ou exp/ln : détection automatique", 26, (int)(164 + dy), 1, p.textDim, a);
+    c.drawText("Sans relation : = 0 ajouté automatiquement", 26, (int)(177 + dy), 1, p.textDim, a);
+  } else if (phaseUi(m_tool, ui) && ui.keys[0]) {
     for (int k = 0; k < 3; k++) {
       if (ui.keys[k]) c.drawText(ui.keys[k], 26, (int)(138 + 13 * k + dy), 1, p.textDim, a);
     }
   } else if (math::isAnalysisTool(m_tool)) {
     c.drawText("x,n,t : x    e^x : e^(    ln : ln(", 26, (int)(138 + dy), 1, p.textDim, a);
     c.drawText("√ : √(       x^y : puissance   sin, cos", 26, (int)(151 + dy), 1, p.textDim, a);
-    c.drawText(m_tool == Tool::ExpLn ? "Boîte à outils : = < > ≤ ≥ e e^ ln"
+    c.drawText(m_tool == Tool::ExpLn ? "Boîte à outils : = < > ≤ ≥ e"
                                      : "Boîte à outils : e (constante), e^, ln, √",
                26, (int)(164 + dy), 1, p.textDim, a);
   } else {
@@ -656,7 +777,7 @@ void MathsApp::drawPercentInput(Canvas& c, const Palette& p, float o) const {
   float e = easeOutCubic(o), dy = (1.0f - e) * 10.0f;
   uint8_t a = alpha(o);
   math::PercentMode mode = (math::PercentMode)m_percentMode;
-  drawTitle(c, p, math::toolName(m_tool), 255);
+  drawTitle(c, p, toolTitle(), 255);
   drawGlass(c, p, 14, 44 + dy, 292, 150, -1, o);
 
   // Type de calcul.
@@ -699,7 +820,7 @@ void MathsApp::drawPercentInput(Canvas& c, const Palette& p, float o) const {
 void MathsApp::drawFieldsInput(Canvas& c, const Palette& p, float o) const {
   float e = easeOutCubic(o), dy = (1.0f - e) * 10.0f;
   uint8_t a = alpha(o);
-  drawTitle(c, p, math::toolName(m_tool), 255);
+  drawTitle(c, p, toolTitle(), 255);
   drawGlass(c, p, 14, 44 + dy, 292, 150, -1, o);
   int n = fieldCount();
   float step = n >= 3 ? 46.0f : 56.0f, boxH = n >= 3 ? 28.0f : kEditorH;
@@ -735,7 +856,7 @@ void MathsApp::drawFieldsInput(Canvas& c, const Palette& p, float o) const {
 }
 
 void MathsApp::drawResult(Canvas& c, const Palette& p, float o) const {
-  drawTitle(c, p, m_fromConsole ? m_stepsTitle : math::toolName(m_tool), 255);
+  drawTitle(c, p, m_fromConsole ? m_stepsTitle : toolTitle(), 255);
   drawGlass(c, p, kPanelX, kPanelY, kPanelW, kPanelH, -1, o);
 
   Rect saved = c.clip();
