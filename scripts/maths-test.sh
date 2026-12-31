@@ -18,6 +18,8 @@ k() { for a in "$@"; do S+=" $T:$a"; T=$((T + 150)); done; }
 # w ms : attendre.
 w() { T=$((T + $1)); }
 shot() { S+=" $T:shot:$1.bmp"; T=$((T + 100)); }
+# Shift et Suppr au même instant : efface la ligne sans toucher à l'historique.
+clearLine() { S+=" $T:shift $T:suppr"; T=$((T + 150)); }
 # tool catégorie entrée (indices à partir de 0), depuis l'accueil.
 # 0 = Console, 1 = Calculs et équations, 2 = Fonctions,
 # 3 = Géométrie, 4 = Algèbre avancée.
@@ -185,4 +187,15 @@ k back; w 300; k up up up up; w 300; shot 95-console-selected
 k ok; w 500; shot 96-console
 k back; w 300; shot 97-retour-menu-racine
 k back; w 900; shot 98-retour-accueil
+S+=" $T:quit"; run "$S"
+
+# --- Parenthèses en fin de saisie et Shift+Suppr dans un outil guidé ---------
+S=""; T=1500; tool 1 0
+k lparen xnt plus 1 rparen lparen xnt minus 2; w 300; shot 100-parenthese-avant
+k exe; w 1100; shot 101-parenthese-resultat
+k back; w 300; shot 102-parenthese-corrigee
+clearLine; w 300; shot 103-ligne-effacee
+k lparen xnt plus 1 rparen lparen xnt minus 2 rparen rparen; w 300; shot 104-fermante-avant
+k exe; w 1100; shot 105-fermante-resultat
+k back; w 300; shot 106-fermante-corrigee
 S+=" $T:quit"; run "$S"

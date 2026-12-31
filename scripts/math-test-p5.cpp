@@ -440,6 +440,97 @@ static void probability() {
   ANS("0.41");
 }
 
+static void NAME(const char* query, const char* expected) {
+  int index = commandMatchAt(query, 0);
+  g_count++;
+  if (index < 0 || strcmp(commandInfo(index).name, expected) != 0) {
+    printf("!!!! ÉCHEC recherche [%s] : notice attendue « %s », index %d\n", query, expected, index);
+    g_fail++;
+  }
+}
+
+static void complements() {
+  run("trace([1,2;3,4])");
+  OK();
+  ANS("5");
+  run("trace([1,2,3])");
+  ERR("matrice carrée");
+  run("markov([0.8,0.2;0.3,0.7])");
+  OK();
+  ANS("[3/5,2/5]");
+  run("markov([1,0;0,1])");
+  OK();
+  ANS("");
+  run("markov([1,2;3,4])");
+  ERR("matrice stochastique");
+
+  run("degree(x^3-2x+1,x)");
+  ANS("3");
+  run("degre(0,x)");
+  C(Res, "deg(0) = -∞");
+  ANS("");
+  run("degree(x+y,x)");
+  ERR("une seule variable");
+  run("coeff(x^3-2x^2+x-5,x,2)");
+  ANS("-2");
+  run("coefficient(x^3-2x^2+x-5,x,4)");
+  ANS("0");
+  run("coeff(x^2,x,-1)");
+  ERR("n : entier");
+
+  run("roots(x^2-5x+6,x)");
+  ANS("[2,3]");
+  run("racines(x^3-6x^2+11x-6,x)");
+  ANS("[1,2,3]");
+  run("roots(x^2+1,x)");
+  ANS("");
+  run("roots(0,x)");
+  C(Res, "Tout réel est solution");
+  run("roots(2,x)");
+  C(Res, "Aucune solution");
+  run("croots(z^2+1,z)");
+  ANS("[-i,i]");
+  run("croots(x^2-5x+6,x)");
+  ANS("[2,3]");
+  run("croots(z^3-1,z)");
+  ERR("second degré au plus");
+
+  run("mean([1,2,3,4])");
+  ANS("5/2");
+  run("moyenne([1,2,3])");
+  ANS("2");
+  run("median([4,1,3,2])");
+  ANS("5/2");
+  run("mediane([3,1,2])");
+  ANS("2");
+  run("variance([1,2,3,4])");
+  ANS("5/4");
+  run("stddev([1,2,3,4])");
+  ANS("\x03" "5/2");
+  run("ans^2");
+  ANS("1.25");
+  run("mean([])");
+  ERR("liste vide");
+  run("mean([1,2,3,4,5,6,7])");
+  ERR("Trop d'arguments");
+  run("mean(1)");
+  ERR("liste attendue");
+  run("binompdf(10,3,1/2)");
+  ANS("15/128");
+
+  NAME("pgcd", "gcd");
+  NAME("moyenne", "mean");
+  NAME("mediane", "median");
+  NAME("ecarttype", "stddev");
+  NAME("binompdf", "binompdf");
+  NAME("cracines", "croots");
+  g_count++;
+  if (commandMatchCount("aucune-commande-xyz") != 0) {
+    printf("!!!! ÉCHEC recherche sans résultat\n");
+    g_fail++;
+  }
+}
+
 static void plainAndAns() {
   run("2/3+5/4");
   C(Res, "A = 23/12");
@@ -547,6 +638,7 @@ int main() {
   matrices();
   geometry();
   probability();
+  complements();
   plainAndAns();
   // Catalogue : chaque commande s'exécute sans erreur sur son exemple.
   for (int i = 0; i < commandCount(); i++) {

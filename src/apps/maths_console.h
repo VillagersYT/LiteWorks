@@ -53,6 +53,20 @@ class MathsConsole {
  private:
   enum Kind : uint8_t { kValue, kText, kError };
   enum Flags : uint8_t { kSteps = 1 };
+  enum class CatalogMode : uint8_t { Categories, Commands, Search, Help };
+  static constexpr int kQueryCapacity = 19;
+  static constexpr int kMaxCategories = 16;
+  static constexpr int kMaxCatalogCommands = 128;
+  static constexpr int kMaxHelpLines = 40;
+  static constexpr int kHelpTextCapacity = 1200;
+  enum HelpColor : uint8_t { kHelpTextColor, kHelpAccentColor, kHelpDimColor };
+  struct HelpLine {
+    uint16_t start;
+    uint8_t length;
+    int16_t y;
+    uint8_t scale;
+    uint8_t color;
+  };
   struct Entry {
     char input[math::kInputCapacity + 1];
     char answer[kAnswerSize];  // kValue : tampon (copiable) ; sinon texte affiché
@@ -80,12 +94,30 @@ class MathsConsole {
   float viewBottom() const;
 
   void openCatalog();
+  void closeCatalog();
+  void buildCatalogCache();
+  void rebuildSearch();
+  int categorySize(int category) const;
+  int categoryCommand(int category, int row) const;
   int catalogRows() const;
+  int catalogCommand(int row) const;
   void catalogMove(int row, bool instant);
+  void enterSearch();
+  void exitSearch();
+  void resetSearch();
+  void openHelp(int index);
+  void closeHelp();
+  void buildHelpCache(int index);
+  void appendHelpBytes(const char* text, int length, int scale, HelpColor color, int lineHeight);
+  void appendHelpLine(const char* text, int scale, HelpColor color, int lineHeight);
+  void appendHelpText(const char* text, int cap, bool words, bool prettyText, int scale, HelpColor color,
+                      int lineHeight);
+  void appendHelpSection(const char* label, const char* text, int cap, bool words, bool prettyText, HelpColor color);
 
   void drawHistory(Canvas& c, const Palette& p, float o) const;
   void drawEntry(Canvas& c, const Palette& p, int i, int y, uint8_t a) const;
   void drawCatalog(Canvas& c, const Palette& p, float o, const Rect& hidden) const;
+  void drawCatalogHelp(Canvas& c, const Palette& p, float x, float y, float w, float h, float op) const;
 
   // Historique et « ans » : hors de la réserve commune où vit MathsApp
   // (gardés quand une autre grosse app la reprend). Une seule console.
@@ -104,11 +136,27 @@ class MathsConsole {
   Spring m_scroll, m_hlY, m_hlH, m_hlA, m_bounce;
   float m_newAge = 1000;  // ms depuis l'ajout de la dernière entrée
 
-  // Catalogue : niveau 0 catégories (+ « effacer l'historique »), 1 commandes.
+  // Catalogue : les curseurs normaux et ceux de la recherche sont indépendants.
   bool m_catOpen = false;
-  int m_catLevel = 0;
+  CatalogMode m_catMode = CatalogMode::Categories;
+  CatalogMode m_searchReturn = CatalogMode::Categories;
+  CatalogMode m_helpReturn = CatalogMode::Commands;
   int m_catCat = 0, m_catRow = 0;
-  Spring m_catAnim, m_catHl, m_catScroll;
+  int m_searchRow = 0;
+  char m_query[kQueryCapacity + 1] = {};
+  int m_queryLength = 0;
+  uint8_t m_catOffsets[kMaxCategories + 1] = {};
+  uint8_t m_catCommands[kMaxCatalogCommands] = {};
+  uint8_t m_searchIndices[kMaxCatalogCommands] = {};
+  int m_searchCount = 0;
+  int m_helpIndex = 0, m_helpLimit = 0;
+  HelpLine m_helpLines[kMaxHelpLines];
+  int m_helpLineCount = 0;
+  int m_helpTextUsed = 0;
+  int m_helpY = 0;
+  char m_helpText[kHelpTextCapacity];
+  bool m_helpTruncated = false;
+  Spring m_catAnim, m_catHl, m_catScroll, m_helpScroll;
 };
 
 }  // namespace lw

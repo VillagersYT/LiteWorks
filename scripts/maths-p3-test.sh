@@ -68,11 +68,11 @@ k 3 6 0; k exe; w 1100; shot 14-arith-360
 k down down down down down; w 600; shot 15-arith-360-diviseurs
 end
 
-# Nombres complexes : boîte à outils = i z = √ conj (5 entrées).
+# Nombres complexes : i par sa touche ; boîte = z, =, conj (3 entrées).
 # --- (2+3i)(1-i) ------------------------------------------------------------
 start; tool 4 1
 shot 20-complexe-vide
-k lparen 2 plus 3; pal A 0 5; k rparen lparen 1 minus; pal A 0 5; k rparen; w 300; shot 21-complexe-saisie
+k lparen 2 plus 3 imag; k rparen lparen 1 minus imag; k rparen; w 300; shot 21-complexe-saisie
 k exe; w 1100; shot 22-complexe-produit
 k down down down down; w 600; shot 23-complexe-module
 k down down down down; w 600; shot 24-complexe-formes
@@ -80,20 +80,20 @@ end
 
 # --- (1+i)/(2-i), puis z² + 2z + 5 = 0 --------------------------------------
 start; tool 4 1
-k lparen 1 plus; pal A 0 5; k rparen div lparen 2 minus; pal A 0 5; k rparen; k exe; w 1100
+k lparen 1 plus imag; k rparen div lparen 2 minus imag; k rparen; k exe; w 1100
 shot 25-complexe-quotient
 k back; for _ in $(seq 1 11); do k suppr; done
-pal A 1 5; k pow 2 plus 2; pal A 1 5; k plus 5; pal A 2 5; k 0; w 300; shot 26-complexe-equation-saisie
+pal A 0 3; k pow 2 plus 2; pal A 0 3; k plus 5; pal A 1 3; k 0; w 300; shot 26-complexe-equation-saisie
 k exe; w 1100; shot 27-complexe-equation
 k down down down; w 600; shot 28-complexe-equation-fin
 end
 
 # --- (1+i)^8 (Moivre), z^3 = 1 ------------------------------------------------
 start; tool 4 1
-k lparen 1 plus; pal A 0 5; k rparen pow 8; k exe; w 1100; shot 29-complexe-puissance
+k lparen 1 plus imag; k rparen pow 8; k exe; w 1100; shot 29-complexe-puissance
 k down down down; w 600; shot 30-complexe-moivre
 k back; for _ in $(seq 1 7); do k suppr; done
-pal A 1 5; k pow 3; pal A 2 5; k 1; k exe; w 1100; shot 31-complexe-racines
+pal A 0 3; k pow 3; pal A 1 3; k 1; k exe; w 1100; shot 31-complexe-racines
 end
 
 # Matrices : champs A, B (facultatif), Calcul (facultatif).

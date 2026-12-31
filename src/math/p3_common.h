@@ -151,5 +151,7 @@ extern Arena g_work;
 void toolArithmetic(const char* input);
 void toolComplex(const char* input);
 void toolMatrix(const char* a, const char* b, const char* op);
+// État stable unique ; écrit jusqu'à 4 coefficients et renvoie false si absent.
+bool markovValues(const Mat& a, Rat* out);
 
 }  // namespace lw::math::p3

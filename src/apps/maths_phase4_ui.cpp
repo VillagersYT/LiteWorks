@@ -6,18 +6,16 @@ namespace lw::mathsui {
 
 namespace {
 
-constexpr char kSqrtParen[3] = {math::kSqrt, '(', 0};
-
 // Triangles : côtés, angles, Thalès (« ; » sépare, « ? » ou vide = inconnu).
-constexpr Entry kSides[] = {{";", ";"}, {"?", "?"}, {kSqrtParen, "√"}, {"pi", "π"}};
-constexpr Entry kAngles[] = {{";", ";"}, {"?", "?"}, {"90", "90"}, {"pi", "π"}};
+constexpr Entry kSides[] = {{";", ";"}, {"?", "?"}};
+constexpr Entry kAngles[] = {{";", ";"}, {"?", "?"}, {"90", "90"}};
 constexpr Entry kThales[] = {{";", ";"}, {"?", "?"}};
 
-// Trigonométrie : π, =, tan (sin et cos ont leurs touches).
-constexpr Entry kTrigo[] = {{"pi", "π"}, {"=", "="}, {"tan(", "tan"}, {kSqrtParen, "√"}};
+// Trigonométrie : les fonctions et π ont leurs touches, seul « = » manque.
+constexpr Entry kTrigo[] = {{"=", "="}};
 
 // Vecteurs et droites : « ; » pour un point, y et = pour une droite.
-constexpr Entry kVectors[] = {{";", ";"}, {"=", "="}, {"y", "y"}, {kSqrtParen, "√"}};
+constexpr Entry kVectors[] = {{";", ";"}, {"=", "="}, {"y", "y"}};
 
 template <int N>
 constexpr int count(const Entry (&)[N]) {

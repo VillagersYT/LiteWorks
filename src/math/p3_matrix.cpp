@@ -573,10 +573,10 @@ bool stochastic(const Mat& a) {
   return !failed();
 }
 
-void markov(const Mat& a) {
+bool markov(const Mat& a, Rat* out) {
   if (!stochastic(a)) {
     fail("État stable : matrice stochastique (lignes de somme 1, coefficients ≥ 0)");
-    return;
+    return false;
   }
   int n = a.r;
   emit(Kind::Title, "État stable (chaîne de Markov)");
@@ -598,7 +598,7 @@ void markov(const Mat& a) {
     Rat s = radd(p, q);
     if (s.n == 0) {
       emit(Kind::Result, "A = I : tout état est stable");
-      return;
+      return false;
     }
     pi[0] = rdiv(q, s);
     pi[1] = rdiv(p, s);
@@ -623,10 +623,10 @@ void markov(const Mat& a) {
     for (int j = 0; j <= n; j++) m.a[n - 1][j] = R(1);
     emit(Kind::Step, "Système : π(A - I) = 0 et x + y + … = 1");
     int rank = reduce(m, n, n + 1, n, true, false, n);
-    if (failed()) return;
+    if (failed()) return false;
     if (rank < n) {
       emit(Kind::Result, "Pas d'état stable unique");
-      return;
+      return false;
     }
     for (int i = 0; i < n; i++) pi[i] = m.a[i][n];
   }
@@ -640,6 +640,10 @@ void markov(const Mat& a) {
   r.s(kNbsp).c(')');
   emit(Kind::Result, r);
   emit(Kind::Note, "Vérification : πA = π");
+  if (out && !failed()) {
+    for (int i = 0; i < n; i++) out[i] = pi[i];
+  }
+  return !failed();
 }
 
 // ---------------------------------------------------------------- calcul saisi
@@ -926,10 +930,12 @@ void studyA() {
     emitMat(Kind::Result, "A^(-1) = ", inv);
     emit(Kind::Note, "Vérification : A × A^(-1) = I");
   }
-  if (stochastic(a)) markov(a);
+  if (stochastic(a)) markov(a, nullptr);
 }
 
 }  // namespace
+
+bool markovValues(const Mat& a, Rat* out) { return markov(a, out); }
 
 void toolMatrix(const char* fa, const char* fb, const char* op) {
   s_top = 0;
@@ -978,7 +984,7 @@ void toolMatrix(const char* fa, const char* fb, const char* op) {
       fail("Calcul non reconnu");
       return;
     }
-    markov(M(kA));
+    markov(M(kA), nullptr);
     return;
   }
   // Système : « X », « AX=B ».

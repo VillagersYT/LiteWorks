@@ -696,10 +696,15 @@ H(cCsolve) {
   const char* z1 = findResult("z₁ = ");
   const char* z2 = findResult("z₂ = ");
   if (z1 && z2) {
+    auto value = [](const char* text) {
+      const char* last = text;
+      for (const char* q = strstr(text, " = "); q; q = strstr(q + 3, " = ")) last = q + 3;
+      return last;
+    };
     char buf[2 * Report::kTextSize];
     Str b;
     b.init(buf, sizeof buf);
-    b.s("{ ").s(z1 + strlen("z₁ = ")).s(" ; ").s(z2 + strlen("z₂ = ")).s(" }");
+    b.s("{ ").s(value(z1)).s(" ; ").s(value(z2)).s(" }");
     answerFromSet(buf);
   } else if ((z1 = findResult("z = ")) != nullptr) {
     answerAfterEq(z1);
@@ -1441,6 +1446,288 @@ H(cFact) { p5::toolComb(a, 2); }
 H(cLoi) { p5::toolLaw(a); }
 H(cArbre) { p5::toolTree(a); }
 
+// -------------------------------------------------- commandes complémentaires
+
+void emitRatAnswer(const char* label, Rat value) {
+  Line line;
+  line.s(label).s(" = ");
+  putRat(line, value);
+  if (value.d != 1 && !isDecimalExact(value, 6)) {
+    line.s(" ≈ ");
+    putDecimal(line, value, 6, 4);
+  }
+  emit(Kind::Result, line);
+  Str& answer = answerStr();
+  answer.init(answer.b, answer.cap);
+  p5::putRatIn(answer, value);
+}
+
+void emitIntAnswer(const char* label, int64_t value) {
+  Line line;
+  line.s(label).s(" = ").i(value);
+  emit(Kind::Result, line);
+  Str& answer = answerStr();
+  answer.init(answer.b, answer.cap);
+  answer.i(value);
+}
+
+H(cMarkov) {
+  p5::RMat input;
+  if (!p5::parseMat(A0(a), input, "A")) return;
+  p3::Mat matrix;
+  matrix.r = input.r;
+  matrix.c = input.c;
+  for (int i = 0; i < p3::kMatMax; i++) {
+    for (int j = 0; j < p3::kMatMax; j++) matrix.a[i][j] = input.a[i][j];
+  }
+  Rat pi[p3::kMatMax];
+  if (!p3::markovValues(matrix, pi)) return;
+  Str& answer = answerStr();
+  answer.init(answer.b, answer.cap);
+  answer.c('[');
+  for (int i = 0; i < matrix.r; i++) {
+    if (i) answer.c(',');
+    p5::putRatIn(answer, pi[i]);
+  }
+  answer.c(']');
+}
+
+H(cTrace) {
+  p5::RMat matrix;
+  if (!p5::parseMat(A0(a), matrix, "A")) return;
+  if (matrix.r != matrix.c) {
+    fail("trace : matrice carrée attendue");
+    return;
+  }
+  Rat trace = R(0);
+  for (int i = 0; i < matrix.r; i++) trace = radd(trace, matrix.a[i][i]);
+  if (failed()) return;
+  emit(Kind::Note, "Somme des coefficients de la diagonale");
+  emitRatAnswer("tr(A)", trace);
+}
+
+bool readVariable(const Args& a, int index, char& variable) {
+  const char* text = p5::argStr(a, index);
+  char c = text[0];
+  bool letter = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
+  if (!letter || text[1]) {
+    fail("variable : une seule lettre attendue");
+    return false;
+  }
+  variable = c;
+  return true;
+}
+
+// Polynôme univarié dont la lettre est le deuxième argument. La marque de
+// pool est rendue à l'appelant, qui doit la libérer avec prelease().
+Poly* parseUniPoly(const Args& a, int& mark) {
+  mark = pmark();
+  char variable;
+  if (!readVariable(a, 1, variable)) {
+    prelease(mark);
+    return nullptr;
+  }
+  Expr expression;
+  if (!parse(A0(a), expression, false)) {
+    prelease(mark);
+    return nullptr;
+  }
+  if (g_varCount > 1 || (g_varCount == 1 && g_vars[0] != variable)) {
+    fail("polynôme à une seule variable attendu, correspondant au 2e argument");
+    prelease(mark);
+    return nullptr;
+  }
+  Poly* poly = palloc();
+  if (!toPoly(expression.root, *poly)) {
+    prelease(mark);
+    return nullptr;
+  }
+  return poly;
+}
+
+H(cDegree) {
+  int mark;
+  Poly* poly = parseUniPoly(a, mark);
+  if (!poly) return;
+  int degree = pdegIn(*poly, 0);
+  bool zero = poly->n == 0;
+  prelease(mark);
+  if (zero) {
+    emit(Kind::Result, "deg(0) = -∞");
+    setAnswer("");
+  } else {
+    emitIntAnswer("deg(P)", degree);
+  }
+}
+
+H(cCoeff) {
+  int64_t n;
+  if (!p5::argInt(a, 2, n, "n")) return;
+  if (n < 0 || n > kMaxDegree) {
+    fail("n : entier entre 0 et 60");
+    return;
+  }
+  int mark;
+  Poly* poly = parseUniPoly(a, mark);
+  if (!poly) return;
+  Rat coefficient = pcoef(*poly, expOf(0, (int)n));
+  prelease(mark);
+  char label[48];
+  Str text;
+  text.init(label, sizeof label);
+  text.s("coeff(P, x^").i(n).c(')');
+  emitRatAnswer(text.b, coefficient);
+}
+
+void makeRootEquation(const Args& a, char variable, bool complex, char* out) {
+  const char* text = A0(a);
+  int n = 0;
+  while (text[n] && n < kInputCapacity) {
+    char c = text[n];
+    out[n] = complex && c == variable ? 'z' : c;
+    n++;
+  }
+  out[n++] = '=';
+  out[n++] = '0';
+  out[n] = 0;
+}
+
+void runRoots(const Args& a, bool complex) {
+  int mark;
+  Poly* poly = parseUniPoly(a, mark);
+  if (!poly) return;
+  char variable = g_varCount > 0 ? g_vars[0] : 0;
+  int degree = pdegIn(*poly, 0);
+  bool zero = poly->n == 0;
+  prelease(mark);
+  emit(Kind::Title, complex ? "Racines complexes" : "Racines réelles");
+  if (zero) {
+    emit(Kind::Result, complex ? "Tout complexe est solution" : "Tout réel est solution");
+    setAnswer("");
+    return;
+  }
+  if (degree <= 0) {
+    emit(Kind::Result, "Aucune solution");
+    setAnswer("");
+    return;
+  }
+  if (complex && degree > 2) {
+    fail("croots : second degré au plus avec le solveur complexe actuel");
+    return;
+  }
+  char equation[kInputCapacity + 3];
+  makeRootEquation(a, variable, complex, equation);
+  Args one = {};
+  one.n = 1;
+  one.p[0] = equation;
+  one.len[0] = (int)strlen(equation);
+  if (complex)
+    cCsolve(one);
+  else
+    cSolve(one);
+}
+
+H(cRoots) { runRoots(a, false); }
+H(cCroots) { runRoots(a, true); }
+
+int readStatsList(const Args& a, Rat* values) {
+  const char* text = A0(a);
+  int len = (int)strlen(text);
+  if (len < 2 || text[0] != '[' || text[len - 1] != ']') {
+    fail("liste attendue : [x1,x2]");
+    return 0;
+  }
+  Args list;
+  if (!p5::splitArgs(text + 1, len - 2, list)) return 0;
+  if (list.n < 1) {
+    fail("liste vide");
+    return 0;
+  }
+  for (int i = 0; i < list.n; i++) {
+    if (!p5::argRat(list, i, values[i], "valeur")) return 0;
+  }
+  return list.n;
+}
+
+Rat statsMean(const Rat* values, int n) {
+  Rat sum = R(0);
+  for (int i = 0; i < n; i++) sum = radd(sum, values[i]);
+  return rdiv(sum, R(n));
+}
+
+Rat statsVariance(const Rat* values, int n, Rat mean) {
+  Rat sum = R(0);
+  for (int i = 0; i < n; i++) {
+    Rat d = rsub(values[i], mean);
+    sum = radd(sum, rmul(d, d));
+  }
+  return rdiv(sum, R(n));
+}
+
+void emitMeanStep(Rat mean) {
+  Line line;
+  line.s("moyenne = ");
+  putRat(line, mean);
+  emit(Kind::Step, line);
+}
+
+void runStats(const Args& a, int mode) {
+  Rat values[Args::kMax];
+  int n = readStatsList(a, values);
+  if (n == 0) return;
+  emit(Kind::Title, "Statistiques");
+  if (mode == 1) {
+    for (int i = 1; i < n; i++) {
+      Rat value = values[i];
+      int j = i;
+      while (j > 0 && rcmp(values[j - 1], value) > 0) {
+        values[j] = values[j - 1];
+        j--;
+      }
+      values[j] = value;
+    }
+    Line sorted;
+    sorted.s("Valeurs triées : ");
+    for (int i = 0; i < n; i++) {
+      if (i) sorted.s(" ; ");
+      putRat(sorted, values[i]);
+    }
+    emit(Kind::Step, sorted);
+    Rat median = values[n / 2];
+    if (n % 2 == 0) median = rdiv(radd(values[n / 2 - 1], values[n / 2]), R(2));
+    if (failed()) return;
+    emitRatAnswer("médiane", median);
+    return;
+  }
+  Rat mean = statsMean(values, n);
+  if (failed()) return;
+  if (mode == 0) {
+    emitRatAnswer("moyenne", mean);
+    return;
+  }
+  Rat variance = statsVariance(values, n, mean);
+  if (failed()) return;
+  emitMeanStep(mean);
+  emit(Kind::Note, "V = somme((xi - moyenne)²) / n");
+  if (mode == 2) {
+    emitRatAnswer("V", variance);
+    return;
+  }
+  p4::Ex deviation = p4::exSqrt(p4::exRat(variance));
+  Line result;
+  result.s("σ = √V");
+  p4::putEq(result, deviation, 6);
+  emit(Kind::Result, result);
+  Line answer;
+  p4::putEx(answer, deviation);
+  answerFrom(answer.b);
+}
+
+H(cMean) { runStats(a, 0); }
+H(cMedian) { runStats(a, 1); }
+H(cVariance) { runStats(a, 2); }
+H(cStddev) { runStats(a, 3); }
+
 // ---------------------------------------------------------------- tables
 
 using Handler = void (*)(const Args&);
@@ -1461,7 +1748,7 @@ const char* const kCategories[] = {"Algèbre",   "Analyse",  "Suites",     "Arit
 const CommandInfo kInfo[] = {
     // Algèbre
     {"expand", "expand(", "expand(expr)", "Développe et réduit (alias : developper)", "expand((x+1)^3)", kAlg},
-    {"factor", "factor(", "factor(expr)", "Factorise (entier : décomposition en facteurs premiers)",
+    {"factor", "factor(", "factor(expr)", "Factorise une expression ; sur un entier, décomposition en facteurs premiers (alias : factoriser)",
      "factor(x^2-4)", kAlg},
     {"simplify", "simplify(", "simplify(expr)", "Forme réduite d'une expression", "simplify((x^2-1)/(x-1))",
      kAlg},
@@ -1470,17 +1757,21 @@ const CommandInfo kInfo[] = {
     {"partfrac", "partfrac(", "partfrac(fraction)", "Décomposition en éléments simples", "partfrac(1/(x^2-1))",
      kAlg},
     {"quadratic", "quadratic(", "quadratic(ax^2+bx+c)",
-     "Étude complète du trinôme : Δ, racines, formes, signe (alias : etude2)", "quadratic(2x^2-4x-6)", kAlg},
+     "Étude complète du trinôme : Δ, racines, formes, signe et variations (alias : etude2). Saisir ax²+bx+c ou f(x), avec a non nul. Racines exactes quand possible", "quadratic(2x^2-4x-6)", kAlg},
     {"csolve", "csolve(", "csolve(équation)", "Résout dans ℂ (z^2+2z+5=0, z^3=1)", "csolve(z^2+2z+5=0)", kAlg},
+    {"degree", "degree(", "degree(P,x)", "Degré d'un polynôme univarié ; deg(0) = -∞ (alias : degre)", "degree(x^3-2x+1,x)", kAlg},
+    {"coeff", "coeff(", "coeff(P,x,n)", "Coefficient de x^n dans un polynôme univarié (alias : coefficient)", "coeff(x^3-2x^2+x-5,x,2)", kAlg},
+    {"roots", "roots(", "roots(P,x)", "Racines réelles d'un polynôme univarié (alias : racines). Degré 1 ou 2, ou factorisation en facteurs de degré ≤ 2", "roots(x^2-5x+6,x)", kAlg},
+    {"croots", "croots(", "croots(P,z)", "Racines complexes d'un polynôme univarié (alias : cracines). Coefficients rationnels réels, degré 1 ou 2", "croots(z^2+1,z)", kCplx},
     // Analyse
-    {"diff", "diff(", "diff(f)", "Dérivée et variations, pas à pas (alias : derivee)", "diff(x*e^x)", kAna},
-    {"tabvar", "tabvar(", "tabvar(f)", "Dérivée, signe de f' et tableau de variations", "tabvar(x^3-3x)", kAna},
-    {"tangent", "tangent(", "tangent(f,a)", "Tangente au point d'abscisse a", "tangent(x^2,1)", kAna},
+    {"diff", "diff(", "diff(f)", "Calcule f'(x) avec les étapes ; alias : derivee, deriver. Les étapes incluent signe et variations", "diff(x*e^x)", kAna},
+    {"tabvar", "tabvar(", "tabvar(f)", "Même calcul que diff, présenté pour étudier le signe de f' et les variations", "tabvar(x^3-3x)", kAna},
+    {"tangent", "tangent(", "tangent(f,a)", "Équation de la tangente au point d'abscisse a (alias : tangente)", "tangent(x^2,1)", kAna},
     {"limit", "limit(", "limit(f,x,a) ou limit(f,a)", "Limite en a, +inf ou -inf (alias : limite)",
      "limit((x^2-1)/(x-1),x,1)", kAna},
     {"integrate", "integrate(", "integrate(f) ou int(f,x,a,b)",
-     "Primitive (par parties, fractions) ; intégrale entre a et b", "int(x*e^x,x,0,1)", kAna},
-    {"desolve", "desolve(", "desolve(y'=ay+b, y(x0)=y0)", "Équation différentielle y' = ay + b",
+     "Primitive ou intégrale bornée, avec étapes ; alias : int, integrale, primitive", "int(x*e^x,x,0,1)", kAna},
+    {"desolve", "desolve(", "desolve(y'=ay+b, y(x0)=y0)", "Équation différentielle y' = ay + b (alias : equadiff)",
      "desolve(y'=2y+1,y(0)=1)", kAna},
     {"taylor", "taylor(", "taylor(f,x,a,n)", "Développement limité à l'ordre n (alias : series, dl)",
      "taylor(e^x,x,0,3)", kAna},
@@ -1497,11 +1788,11 @@ const CommandInfo kInfo[] = {
     {"gcd", "gcd(", "gcd(a,b)", "PGCD par l'algorithme d'Euclide (alias : pgcd)", "gcd(252,198)", kArith},
     {"lcm", "lcm(", "lcm(a,b)", "PPCM (alias : ppcm)", "lcm(12,18)", kArith},
     {"iegcd", "iegcd(", "iegcd(a,b)", "Coefficients de Bézout [u,v,d] (alias : bezout)", "iegcd(17,5)", kArith},
-    {"ifactor", "ifactor(", "ifactor(n)", "Décomposition en facteurs premiers", "ifactor(360)", kArith},
+    {"ifactor", "ifactor(", "ifactor(n)", "Décomposition d'un entier en facteurs premiers (alias : decomp)", "ifactor(360)", kArith},
     {"divisors", "divisors(", "divisors(n)", "Diviseurs positifs (alias : diviseurs)", "divisors(60)", kArith},
     {"isprime", "isprime(", "isprime(n)", "Nombre premier ? 1 = oui (alias : premier)", "isprime(97)", kArith},
     {"powmod", "powmod(", "powmod(a,n,m)", "a^n modulo m", "powmod(2,100,7)", kArith},
-    {"inv", "inv(", "inv(a,m) ou inv(A)", "Inverse modulo m, ou inverse d'une matrice", "inv(3,7)", kArith},
+    {"inv", "inv(", "inv(a,m) ou inv(A)", "Inverse modulaire si 2 arguments ; inverse d'une matrice si 1 argument", "inv(3,7)", kArith},
     {"irem", "irem(", "irem(a,b)", "Reste de la division euclidienne (alias : mod)", "irem(100,7)", kArith},
     {"iquo", "iquo(", "iquo(a,b)", "Quotient de la division euclidienne", "iquo(100,7)", kArith},
     {"arith", "arith(", "arith(texte)", "Congruences, Bézout, ax+by=c", "arith(3x=4[7])", kArith},
@@ -1521,11 +1812,13 @@ const CommandInfo kInfo[] = {
      kMat},
     {"eigenvals", "eigenvals(", "eigenvals(A)", "Valeurs propres d'une matrice 2×2 (alias : valp)",
      "eigenvals([2,1;1,2])", kMat},
+    {"trace", "trace(", "trace(A)", "Trace : somme des coefficients diagonaux d'une matrice carrée", "trace([1,2;3,4])", kMat},
+    {"markov", "markov(", "markov(A)", "État stable unique d'une chaîne de Markov, matrice stochastique 2 à 4. Lignes de somme 1, coefficients ≥ 0 ; réponse [π1,...] si unique", "markov([0.8,0.2;0.3,0.7])", kMat},
     // Géométrie
     {"trigo", "trigo(", "trigo(angle) ou trigo(cos(x)=1/2)",
      "Valeurs exactes, degrés/radians, équations trigonométriques", "trigo(5pi/6)", kGeo},
     {"triangle", "triangle(", "triangle(côtés,angles,thalès)",
-     "BC;AC;AB ; A;B;C (? = inconnu) ; Pythagore, Al-Kashi, sinus, aire, périmètre, Thalès",
+     "BC;AC;AB ; A;B;C (? = inconnu) ; Pythagore, Al-Kashi, sinus, aire, périmètre, Thalès. Champs séparés par ;, Thalès facultatif. Angles en degrés, ? pour une valeur inconnue",
      "triangle(3;4;?,;;90)", kGeo},
     {"distance", "distance(", "distance(A,B)", "Distance AB (points [x,y] ou x;y)", "distance([1,2],[4,6])",
      kGeo},
@@ -1538,17 +1831,22 @@ const CommandInfo kInfo[] = {
     {"cercle", "cercle(", "cercle(centre,rayon)", "Équation d'un cercle (centre [x,y] ou x;y, rayon)",
      "cercle([1,-2],3)", kGeo},
     // Probabilités
-    {"binomial", "binomial(", "binomial(n,k,p) ou binomial(n,p)", "P(X = k) avec (n,k,p) ; E, V, σ avec (n,p)",
+    {"binomial", "binomial(", "binomial(n,k,p) ou binomial(n,p)", "P(X = k) avec (n,k,p) ou (n,p,k) ; E, V, σ avec (n,p) ; alias : binompdf. n de 0 à 1000, k de 0 à n, p entre 0 et 1",
      "binomial(10,3,1/2)", kProba},
+    {"binompdf", "binompdf(", "binompdf(n,k,p)", "Alias de binomial : P(X = k) pour une loi binomiale", "binompdf(10,3,1/2)", kProba},
     {"binomcdf", "binomcdf(", "binomcdf(n,p,a,b) ou binomcdf(n,p,b)",
      "P(a ≤ X ≤ b) (ou P(X ≤ b) avec 3 arguments)", "binomcdf(10,1/2,0,3)", kProba},
     {"comb", "comb(", "comb(n,k)", "Nombre de combinaisons (alias : nCr)", "comb(5,2)", kProba},
     {"perm", "perm(", "perm(n,k)", "Arrangements n!/(n-k)! (alias : nPr)", "perm(5,2)", kProba},
-    {"factorial", "factorial(", "factorial(n)", "Factorielle n!", "factorial(6)", kProba},
+    {"factorial", "factorial(", "factorial(n)", "Factorielle n!, aussi écrite n! (alias : fact)", "factorial(6)", kProba},
     {"loi", "loi(", "loi([x1,x2,…],[p1,p2,…])", "Loi discrète : espérance, variance, écart type",
      "loi([0,1,2],[1/4,1/2,1/4])", kProba},
     {"arbre", "arbre(", "arbre(p(A),pA(B),pnonA(B))", "Probabilités totales et formule de Bayes",
      "arbre(0.3,0.9,0.2)", kProba},
+    {"mean", "mean(", "mean([x1,...,x6])", "Moyenne arithmétique de 1 à 6 valeurs (alias : moyenne)", "mean([1,2,3,4])", kProba},
+    {"median", "median(", "median([x1,...,x6])", "Médiane après tri ; moyenne des deux centrales si n pair (alias : mediane)", "median([1,2,3,4])", kProba},
+    {"variance", "variance(", "variance([x1,...,x6])", "Variance de population : division par n", "variance([1,2,3,4])", kProba},
+    {"stddev", "stddev(", "stddev([x1,...,x6])", "Écart-type : racine de la variance de population (alias : ecarttype). Liste de 1 à 6 valeurs rationnelles, division par n et non par n-1. Réponse exacte si possible, sinon approchée", "stddev([1,2,3,4])", kProba},
     // Constantes (OK insère la valeur ; catalogue de référence)
     {"c (lumière)", "299792458", "2,99792458×10⁸ m/s", "Vitesse de la lumière dans le vide", "299792458",
      kConst},
@@ -1600,6 +1898,9 @@ const Cmd kCmds[] = {
     {"factoriser", cFactor, 1, 1, 0},   {"simplify", cSimplify, 1, 1, 0},  {"simplifier", cSimplify, 1, 1, 0},
     {"solve", cSolve, 1, 2, 0},         {"resoudre", cSolve, 1, 2, 0},     {"partfrac", cPartfrac, 1, 1, 0},
     {"quadratic", cQuadratic, 1, 1, 0}, {"etude2", cQuadratic, 1, 1, 0},   {"csolve", cCsolve, 1, 1, 0},
+    {"degree", cDegree, 2, 2, 0},       {"degre", cDegree, 2, 2, 0},       {"coeff", cCoeff, 3, 3, 0},
+    {"coefficient", cCoeff, 3, 3, 0},   {"roots", cRoots, 2, 2, 0},        {"racines", cRoots, 2, 2, 0},
+    {"croots", cCroots, 2, 2, 0},       {"cracines", cCroots, 2, 2, 0},
     {"diff", cDiff, 1, 2, 0},           {"derivee", cDiff, 1, 2, 0},       {"deriver", cDiff, 1, 2, 0},
     {"tabvar", cTabvar, 1, 1, 0},       {"tangent", cTangent, 2, 2, 0},    {"tangente", cTangent, 2, 2, 0},
     {"limit", cLimit, 2, 3, 0},         {"limite", cLimit, 2, 3, 0},       {"integrate", cIntegrate, 1, 4, 0},
@@ -1618,12 +1919,16 @@ const Cmd kCmds[] = {
     {"polar", cPolar, 1, 1, 0},         {"expo", cPolar, 1, 1, 0},         {"det", cDet, 1, 1, 0},
     {"transpose", cTranspose, 1, 1, 0}, {"rank", cRank, 1, 1, 0},          {"rang", cRank, 1, 1, 0},
     {"linsolve", cLinsolve, 2, 2, 0},   {"eigenvals", cEigen, 1, 1, 0},    {"valp", cEigen, 1, 1, 0},
+    {"trace", cTrace, 1, 1, 0},         {"markov", cMarkov, 1, 1, 0},
     {"trigo", cTrigo, 1, 1, 0},         {"triangle", cTriangle, 1, 3, 0},  {"distance", cDistance, 2, 2, 0},
     {"milieu", cMilieu, 2, 2, 0},       {"droite", cDroite, 2, 2, 0},      {"vecteur", cVecteur, 2, 3, 0},
     {"cercle", cCercle, 2, 2, 0},       {"binomial", cBinomial, 2, 3, 0},  {"binompdf", cBinompdf, 3, 3, 0},
     {"binomcdf", cBinomcdf, 3, 4, 0},   {"comb", cComb, 2, 2, 0},          {"ncr", cComb, 2, 2, 0},
     {"perm", cPerm, 2, 2, 0},           {"npr", cPerm, 2, 2, 0},           {"factorial", cFact, 1, 1, 0},
     {"fact", cFact, 1, 1, 0},           {"loi", cLoi, 2, 2, 0},            {"arbre", cArbre, 3, 3, 0},
+    {"mean", cMean, 1, 1, 0},           {"moyenne", cMean, 1, 1, 0},       {"median", cMedian, 1, 1, 0},
+    {"mediane", cMedian, 1, 1, 0},      {"variance", cVariance, 1, 1, 0},  {"stddev", cStddev, 1, 1, 0},
+    {"ecarttype", cStddev, 1, 1, 0},
 };
 constexpr int kCmdCount = (int)(sizeof kCmds / sizeof kCmds[0]);
 
@@ -1833,6 +2138,125 @@ int commandCategoryCount() { return (int)(sizeof kCategories / sizeof kCategorie
 const char* commandCategory(int i) {
   int n = commandCategoryCount();
   return kCategories[i < 0 ? 0 : (i >= n ? n - 1 : i)];
+}
+
+namespace {
+
+char asciiLower(char c) { return c >= 'A' && c <= 'Z' ? (char)(c - 'A' + 'a') : c; }
+
+bool textContains(const char* text, const char* query) {
+  if (!query || !*query) return true;
+  for (const char* p = text; *p; p++) {
+    const char* a = p;
+    const char* b = query;
+    while (*a && *b && asciiLower(*a) == asciiLower(*b)) {
+      a++;
+      b++;
+    }
+    if (!*b) return true;
+  }
+  return false;
+}
+
+}  // namespace
+
+namespace {
+
+constexpr uint8_t kNoCommand = 255;
+uint8_t s_canonical[kInfoCount];
+uint8_t s_aliasOffsets[kInfoCount + 1];
+uint8_t s_aliases[kCmdCount];
+bool s_searchReady = false;
+
+}  // namespace
+
+void commandInitSearch() {
+  if (s_searchReady) return;
+  int total = 0;
+  for (int i = 0; i < kInfoCount; i++) {
+    int canonical = -1;
+    for (int j = 0; j < kCmdCount; j++) {
+      if (strcmp(kCmds[j].name, kInfo[i].name) == 0) {
+        canonical = j;
+        break;
+      }
+    }
+    s_canonical[i] = canonical < 0 ? kNoCommand : (uint8_t)canonical;
+    s_aliasOffsets[i] = (uint8_t)total;
+    if (canonical >= 0) {
+      for (int j = 0; j < kCmdCount; j++) {
+        if (kCmds[j].h == kCmds[canonical].h) s_aliases[total++] = (uint8_t)j;
+      }
+    }
+  }
+  s_aliasOffsets[kInfoCount] = (uint8_t)total;
+  s_searchReady = true;
+}
+
+namespace {
+
+bool textEquals(const char* text, const char* query) {
+  while (*text && *query && asciiLower(*text) == asciiLower(*query)) {
+    text++;
+    query++;
+  }
+  return *text == *query;
+}
+
+// 0 : nom ou alias exact, 1 : nom ou alias partiel, 2 : aide/formule.
+int commandMatchScore(int i, const char* query) {
+  if (!query) query = "";
+  if (!s_searchReady) commandInitSearch();
+  const CommandInfo& info = commandInfo(i);
+  uint8_t canonical = s_canonical[i];
+  if (textEquals(info.name, query)) return 0;
+  if (canonical != kNoCommand) {
+    for (int k = s_aliasOffsets[i]; k < s_aliasOffsets[i + 1]; k++) {
+      if (textEquals(kCmds[s_aliases[k]].name, query)) return 0;
+    }
+  }
+  if (textContains(info.name, query)) return 1;
+  if (canonical != kNoCommand) {
+    for (int k = s_aliasOffsets[i]; k < s_aliasOffsets[i + 1]; k++) {
+      if (textContains(kCmds[s_aliases[k]].name, query)) return 1;
+    }
+  }
+  if (textContains(info.syntax, query) || textContains(info.help, query)) return 2;
+  const char* formula = commandFormula(i);
+  if (formula && textContains(formula, query)) return 2;
+  return -1;
+}
+
+}  // namespace
+
+bool commandMatches(int i, const char* query) { return commandMatchScore(i, query) >= 0; }
+
+int commandCollectMatches(const char* query, uint8_t* out, int capacity) {
+  if (!out || capacity <= 0) return 0;
+  int n = 0;
+  for (int score = 0; score <= 2 && n < capacity; score++) {
+    for (int i = 0; i < commandCount() && n < capacity; i++) {
+      if (commandMatchScore(i, query) == score) out[n++] = (uint8_t)i;
+    }
+  }
+  return n;
+}
+
+int commandMatchCount(const char* query) {
+  int n = 0;
+  for (int i = 0; i < commandCount(); i++) n += commandMatches(i, query) ? 1 : 0;
+  return n;
+}
+
+int commandMatchAt(const char* query, int row) {
+  if (row < 0) return -1;
+  for (int score = 0; score <= 2; score++) {
+    for (int i = 0; i < commandCount(); i++) {
+      if (commandMatchScore(i, query) != score) continue;
+      if (row-- == 0) return i;
+    }
+  }
+  return -1;
 }
 
 }  // namespace lw::math

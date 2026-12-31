@@ -58,16 +58,11 @@ bool hasRelation(const char* text) {
 
 // Boîtes à outils des outils d'analyse.
 using Entry = MathEditor::PaletteEntry;
-constexpr char kSqrtParen[3] = {math::kSqrt, '(', 0};
 constexpr char kLe[2] = {math::kLessEqual, 0};
 constexpr char kGe[2] = {math::kGreaterEqual, 0};
 constexpr char kPlusInf[3] = {'+', math::kInfinity, 0};
 constexpr char kMinusInf[3] = {'-', math::kInfinity, 0};
-constexpr Entry kFunctionPalette[] = {
-    {"e", "e"}, {"e^(", "e^"}, {"ln(", "ln"}, {kSqrtParen, "√"}, {"sin(", "sin"}, {"cos(", "cos"},
-};
-constexpr Entry kValuePalette[] = {{"e", "e"}, {"e^(", "e^"}, {"ln(", "ln"}, {kSqrtParen, "√"}};
-constexpr Entry kPointPalette[] = {{kPlusInf, "+∞"}, {kMinusInf, "-∞"}, {"e", "e"}, {"ln(", "ln"}};
+constexpr Entry kPointPalette[] = {{kPlusInf, "+∞"}, {kMinusInf, "-∞"}};
 constexpr Entry kOdePalette[] = {{"y'", "y'"}, {"y", "y"}, {"=", "="}, {"e", "e"}};
 // e^x et ln sont des touches dédiées : inutile de les répéter ici.
 constexpr Entry kEquationPalette[] = {
@@ -123,8 +118,9 @@ const char* toolTip(Tool t) {
       return "= < > ≤ ≥ : boîte à outils";
     case Tool::Tangent:
     case Tool::Primitive:
+      return "↑↓ : champ   Fonctions : touches dédiées";
     case Tool::Limits:
-      return "↑↓ : champ   Boîte à outils : e, ln, √";
+      return "↑↓ : champ   +∞ / -∞ : boîte du point";
     case Tool::Differential:
       return "↑↓ : champ   Boîte à outils : y', y, =";
     default:
@@ -195,8 +191,12 @@ void MathsApp::configureEditors() {
   for (MathEditor& e : m_extra) {
     e.setViewWidth((int)kEditorW);
     e.setFunctions(true);
-    e.setPalette(kValuePalette, countOf(kValuePalette));
+    e.setPaletteEnabled(false);
   }
+  static constexpr Tool kNoPalette[] = {Tool::Expand, Tool::Factor, Tool::Quadratic, Tool::Fractions,
+                                        Tool::Percentages};
+  for (Tool tool : kNoPalette) m_editors[(int)tool].setPaletteEnabled(false);
+  for (MathEditor& e : m_fields) e.setPaletteEnabled(false);
   MathEditor& solveEditor = m_editors[(int)Tool::Solve];
   solveEditor.setFunctions(true);  // touches physiques e^x et ln
   solveEditor.setPalette(kEquationPalette, countOf(kEquationPalette));
@@ -210,7 +210,7 @@ void MathsApp::configureEditors() {
     else if (t == Tool::Differential)
       e.setPalette(kOdePalette, countOf(kOdePalette));
     else
-      e.setPalette(kFunctionPalette, countOf(kFunctionPalette));
+      e.setPaletteEnabled(false);
   }
   m_extra[extraIndex(Tool::Limits, 1)].setPalette(kPointPalette, countOf(kPointPalette));
   // Phases 3 et 4 : réglages fournis par chaque phase.
@@ -762,12 +762,12 @@ void MathsApp::drawInput(Canvas& c, const Palette& p, float o) const {
     c.drawText("x,n,t : x    e^x : e^(    ln : ln(", 26, (int)(138 + dy), 1, p.textDim, a);
     c.drawText("√ : √(       x^y : puissance   sin, cos", 26, (int)(151 + dy), 1, p.textDim, a);
     c.drawText(m_tool == Tool::ExpLn ? "Boîte à outils : = < > ≤ ≥ e"
-                                     : "Boîte à outils : e (constante), e^, ln, √",
+                                     : "Fonctions : touches dédiées du clavier",
                26, (int)(164 + dy), 1, p.textDim, a);
   } else {
     c.drawText("x,n,t : x         alpha : une lettre", 26, (int)(138 + dy), 1, p.textDim, a);
     c.drawText("x^y : puissance   alpha x2 : verrouillé", 26, (int)(151 + dy), 1, p.textDim, a);
-    c.drawText("x² : carré        Boîte à outils : = < > ≤ ≥", 26, (int)(164 + dy), 1, p.textDim, a);
+    c.drawText("x² : carré", 26, (int)(164 + dy), 1, p.textDim, a);
   }
   drawInputHints(c, p, toolTip(m_tool), o);
   ed.drawPalette(c, p, 160, boxY + kEditorH + 6, o);

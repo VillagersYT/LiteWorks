@@ -86,12 +86,48 @@ void mathDisplayText(const char* in, char* out, int outSize) {
   out[n] = 0;
 }
 
+char MathEditor::alphaLetter(const Input& in) {
+  for (const KeyChar& k : kLetters) {
+    if (in.pressed(k.key)) return k.c;
+  }
+  return 0;
+}
+
 void MathEditor::setText(const char* text) {
   m_length = 0;
   while (text && text[m_length] && m_length < math::kInputCapacity) {
     m_text[m_length] = text[m_length];
     m_length++;
   }
+  m_text[m_length] = 0;
+  m_cursor = m_length;
+  reset();
+}
+
+void MathEditor::normalizeParentheses() {
+  int depth = 0;
+  for (int i = 0; i < m_length; i++) {
+    if (m_text[i] == '(') {
+      depth++;
+    } else if (m_text[i] == ')') {
+      if (depth > 0) {
+        depth--;
+        continue;
+      }
+      // Retire seulement un suffixe composé de fermantes en trop. Une
+      // fermante suivie d'autre chose reste une erreur de syntaxe.
+      int end = i;
+      while (end < m_length && m_text[end] == ')') end++;
+      if (end != m_length) return;
+      m_length = i;
+      m_text[m_length] = 0;
+      m_cursor = min(m_cursor, m_length);
+      reset();
+      return;
+    }
+  }
+  if (depth == 0 || m_length + depth > math::kInputCapacity) return;
+  for (int i = 0; i < depth; i++) m_text[m_length++] = ')';
   m_text[m_length] = 0;
   m_cursor = m_length;
   reset();
@@ -143,16 +179,23 @@ bool MathEditor::insertText(const char* s) {
 }
 
 void MathEditor::openPalette() {
+  if (!m_paletteEnabled) return;
   m_paletteOpen = true;
   m_paletteCursor.snap((float)m_paletteChoice);
   m_blink = 0;
 }
 
 void MathEditor::setPalette(const PaletteEntry* entries, int count) {
+  m_paletteEnabled = true;
   m_entries = entries;
   m_paletteCount = entries ? (count < kMaxPalette ? count : kMaxPalette) : 0;
   int n = m_entries ? m_paletteCount : 5;
   if (m_paletteChoice >= n) m_paletteChoice = 0;
+}
+
+void MathEditor::setPaletteEnabled(bool on) {
+  m_paletteEnabled = on;
+  if (!on) m_paletteOpen = false;
 }
 
 void MathEditor::erase() {
@@ -228,7 +271,12 @@ MathEditor::Result MathEditor::update(const Input& in, uint32_t dtMs) {
   m_blink += dtMs;
   if (m_blink / kBlinkMs != phase) r.redraw = true;
 
-  if (m_paletteOpen) {
+  if (in.pressed(Key::Backspace) && in.down(Key::Shift)) {
+    if (m_length > 0) setText("");
+    m_paletteOpen = false;
+    m_blink = 0;
+    r.redraw = true;
+  } else if (m_paletteOpen) {
     if (in.pressed(Key::Back) || in.pressed(Key::Toolbox)) {
       m_paletteOpen = false;
       r.consumedBack = in.pressed(Key::Back);
@@ -251,7 +299,7 @@ MathEditor::Result MathEditor::update(const Input& in, uint32_t dtMs) {
       m_alpha = m_alpha == AlphaMode::Off    ? AlphaMode::Once
                 : m_alpha == AlphaMode::Once ? AlphaMode::Locked
                                              : AlphaMode::Off;
-    } else if (in.pressed(Key::Toolbox)) {
+    } else if (in.pressed(Key::Toolbox) && m_paletteEnabled) {
       m_paletteOpen = true;
       m_paletteCursor.snap((float)m_paletteChoice);
     } else if (in.pressed(Key::Left)) {
@@ -263,6 +311,7 @@ MathEditor::Result MathEditor::update(const Input& in, uint32_t dtMs) {
     } else if (in.pressed(Key::Backspace)) {
       erase();
     } else if (in.confirm()) {
+      normalizeParentheses();
       r.submit = true;
     } else if (!handleChar(in)) {
       key = false;
@@ -330,7 +379,7 @@ void MathEditor::draw(Canvas& c, const Palette& p, float x, float y, float w, fl
 
 void MathEditor::drawPalette(Canvas& c, const Palette& p, float cx, float y, float opacity) const {
   float e = m_palette.value;
-  if (e <= 0.01f) return;
+  if (!m_paletteEnabled || e <= 0.01f) return;
   float o = saturate(e) * opacity;
   const PaletteEntry* entries = m_entries ? m_entries : kRelations;
   int count = m_entries ? m_paletteCount : 5;

@@ -23,7 +23,10 @@ constexpr int kAdvance = 6;    // font::kAdvance
 constexpr float kCatX = 14, kCatY = 8, kCatW = 292, kCatH = 216;
 constexpr int kCatList = 22;  // haut de la liste dans le panneau
 constexpr int kCatRow = 15;
-constexpr int kCatRows0 = 10, kCatRows1 = 6;
+constexpr int kCatRows0 = 10, kCatRows1 = 6, kCatRowsSearch = 5;
+constexpr int kCatListSearch = 42;
+constexpr int kHelpTop = 26, kHelpBottom = 30, kHelpGap = 5;
+constexpr int kHelpNameLine = 17;
 
 constexpr uint32_t kErrorColor = 0xEF4444;
 
@@ -38,6 +41,38 @@ constexpr Entry kSymbols[] = {
 bool isLetter(char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); }
 bool isDigit(char c) { return c >= '0' && c <= '9'; }
 bool isCont(char c) { return ((uint8_t)c & 0xC0) == 0x80; }
+
+// Caractères ASCII ordinaires. Sans Shift, les touches du mapping Alpha sont
+// d'abord lues comme des lettres ; Shift permet aussi de rechercher des chiffres.
+char ordinarySearchChar(const Input& in) {
+  if (in.pressed(Key::Zero)) return '0';
+  if (in.pressed(Key::One)) return '1';
+  if (in.pressed(Key::Two)) return '2';
+  if (in.pressed(Key::Three)) return '3';
+  if (in.pressed(Key::Four)) return '4';
+  if (in.pressed(Key::Five)) return '5';
+  if (in.pressed(Key::Six)) return '6';
+  if (in.pressed(Key::Seven)) return '7';
+  if (in.pressed(Key::Eight)) return '8';
+  if (in.pressed(Key::Nine)) return '9';
+  if (in.pressed(Key::Dot)) return '.';
+  if (in.pressed(Key::Comma)) return ',';
+  if (in.pressed(Key::Plus)) return '+';
+  if (in.pressed(Key::Minus)) return '-';
+  if (in.pressed(Key::Multiplication)) return '*';
+  if (in.pressed(Key::Division)) return '/';
+  if (in.pressed(Key::LeftParenthesis)) return '(';
+  if (in.pressed(Key::RightParenthesis)) return ')';
+  if (in.pressed(Key::Power)) return '^';
+  if (in.pressed(Key::XNT)) return 'x';
+  return 0;
+}
+
+char searchChar(const Input& in) {
+  if (in.down(Key::Shift)) return ordinarySearchChar(in);
+  char c = MathEditor::alphaLetter(in);
+  return c ? c : ordinarySearchChar(in);
+}
 
 int nextChar(const char* s, int i) {
   i++;
@@ -63,9 +98,16 @@ void pretty(const char* in, char* out, int size) {
   const int cap = (int)sizeof(tmp) - 4;
   for (int i = 0; in[i] && n < cap; i++) {
     char c = in[i];
-    if (c == '^' && (in[i + 1] == '2' || in[i + 1] == '3') && !isDigit(in[i + 2]) && in[i + 2] != '.') {
-      tmp[n++] = (char)0xC2;
-      tmp[n++] = in[i + 1] == '2' ? (char)0xB2 : (char)0xB3;
+    if (c == '^' && in[i + 1] >= '0' && in[i + 1] <= '9' && !isDigit(in[i + 2]) && in[i + 2] != '.') {
+      char digit = in[i + 1];
+      if (digit == '1' || digit == '2' || digit == '3') {
+        tmp[n++] = (char)0xC2;
+        tmp[n++] = digit == '1' ? (char)0xB9 : (digit == '2' ? (char)0xB2 : (char)0xB3);
+      } else {
+        tmp[n++] = (char)0xE2;
+        tmp[n++] = (char)0x81;
+        tmp[n++] = digit == '0' ? (char)0xB0 : (char)(0xB4 + digit - '4');
+      }
       i++;
     } else if (c == 'p' && in[i + 1] == 'i' && (i == 0 || !isLetter(in[i - 1])) && !isLetter(in[i + 2])) {
       tmp[n++] = (char)0xCF;
@@ -118,6 +160,28 @@ int splitText(const char* s, int cap, int maxLines, bool words, int* starts, boo
   return lines;
 }
 
+// Ligne suivante d'un texte replié, sans limite arbitraire de nombre de lignes.
+// Les positions sont des indices d'octets ; `cap` compte les caractères UTF-8.
+bool nextWrappedLine(const char* s, int cap, bool words, int& pos, int& start, int& end) {
+  if (!s || !s[pos] || cap < 1) return false;
+  start = pos;
+  int i = pos, n = 0, space = -1;
+  while (s[i] && n < cap) {
+    if (s[i] == ' ') space = i;
+    i = nextChar(s, i);
+    n++;
+  }
+  end = i;
+  if (s[i]) {
+    if (words && s[i] != ' ' && space > pos) end = space;
+    pos = end;
+    while (s[pos] == ' ') pos++;
+  } else {
+    pos = i;
+  }
+  return true;
+}
+
 // Dessine s[start, end) ; `ellipsis` : dernier caractère remplacé par « … ».
 void drawSpan(Canvas& c, const char* s, int start, int end, bool ellipsis, int x, int y, int scale, Color color,
               uint8_t a, bool right) {
@@ -139,20 +203,6 @@ void drawSpan(Canvas& c, const char* s, int start, int end, bool ellipsis, int x
   } else {
     c.drawText(buf, x, y, scale, color, a);
   }
-}
-
-// Commandes d'une catégorie du catalogue.
-int countIn(int cat) {
-  int n = 0;
-  for (int i = 0; i < math::commandCount(); i++) n += math::commandInfo(i).category == cat ? 1 : 0;
-  return n;
-}
-int nthIn(int cat, int k) {
-  for (int i = 0; i < math::commandCount(); i++) {
-    if (math::commandInfo(i).category != cat) continue;
-    if (k-- == 0) return i;
-  }
-  return 0;
 }
 
 const Report::Item* findItem(const Report& r, Report::Kind kind) {
@@ -177,10 +227,16 @@ void MathsConsole::init() {
   m_hlA.stiffness = m_catAnim.stiffness = 320.0f;
   m_bounce.stiffness = 700.0f;
   m_bounce.damping = 22.0f;
+  m_helpScroll.stiffness = 320.0f;
+  m_helpScroll.damping = 28.0f;
+  math::commandInitSearch();
+  buildCatalogCache();
 }
 
 void MathsConsole::resume() {
   m_catOpen = false;
+  if (m_catMode == CatalogMode::Help) m_catMode = m_helpReturn;
+  if (m_catMode == CatalogMode::Search) m_catMode = m_searchReturn;
   m_catAnim.snap(0);
   m_editor.reset();
   m_newAge = 1000;
@@ -369,7 +425,7 @@ MathsConsole::Result MathsConsole::update(const Input& in, uint32_t dtMs, Report
   }
   float dt = (float)dtMs * 0.001f;
   m_hlA.target = m_sel >= 0 ? 1.0f : 0.0f;
-  m_catAnim.target = m_catOpen ? 1.0f : 0.0f;
+  m_catAnim.snap(m_catOpen ? 1.0f : 0.0f);  // catalogue instantané, sans fondu ni glissement
   m_bounce.target = 0;
   bool moved = false;
   moved |= m_scroll.step(dt);
@@ -377,9 +433,9 @@ MathsConsole::Result MathsConsole::update(const Input& in, uint32_t dtMs, Report
   moved |= m_hlH.step(dt);
   moved |= m_hlA.step(dt);
   moved |= m_bounce.step(dt);
-  moved |= m_catAnim.step(dt);
   moved |= m_catHl.step(dt);
   moved |= m_catScroll.step(dt);
+  moved |= m_helpScroll.step(dt);
   if (m_newAge < 400) {
     m_newAge += (float)dtMs;
     moved = true;
@@ -412,11 +468,6 @@ bool MathsConsole::updateEditor(const Input& in, uint32_t dtMs, Report& scratch,
     }
     if (in.pressed(Key::Ans)) {
       m_editor.insertText("ans");
-      return true;
-    }
-    // Clear (Shift+Suppr) : vide la ligne de saisie.
-    if (in.pressed(Key::Backspace) && in.down(Key::Shift)) {
-      if (m_editor.length() > 0) m_editor.setText("");
       return true;
     }
     // Opérateur sur saisie vide : le calcul continue sur la réponse.
@@ -500,26 +551,85 @@ bool MathsConsole::updateSelection(const Input& in, uint32_t dtMs, Report& scrat
 
 // --- Catalogue --------------------------------------------------------------
 
+void MathsConsole::buildCatalogCache() {
+  int total = 0;
+  int categories = min(math::commandCategoryCount(), kMaxCategories);
+  for (int category = 0; category < categories; category++) {
+    m_catOffsets[category] = (uint8_t)total;
+    for (int i = 0; i < math::commandCount() && total < kMaxCatalogCommands; i++) {
+      if (math::commandInfo(i).category == category) m_catCommands[total++] = (uint8_t)i;
+    }
+  }
+  m_catOffsets[categories] = (uint8_t)total;
+}
+
+int MathsConsole::categorySize(int category) const {
+  if (category < 0 || category >= kMaxCategories) return 0;
+  return m_catOffsets[category + 1] - m_catOffsets[category];
+}
+
+int MathsConsole::categoryCommand(int category, int row) const {
+  if (row < 0 || row >= categorySize(category)) return -1;
+  return m_catCommands[m_catOffsets[category] + row];
+}
+
+void MathsConsole::rebuildSearch() {
+  m_searchCount = math::commandCollectMatches(m_query, m_searchIndices, kMaxCatalogCommands);
+}
+
 void MathsConsole::openCatalog() {
+  if (m_catMode == CatalogMode::Help) m_catMode = m_helpReturn;
+  if (m_catMode == CatalogMode::Search) m_catMode = m_searchReturn;
   m_catOpen = true;
   m_catCat = clamp(m_catCat, 0, math::commandCategoryCount());
-  if (m_catLevel == 1 && m_catCat >= math::commandCategoryCount()) m_catLevel = 0;
-  catalogMove(m_catLevel == 0 ? m_catCat : m_catRow, true);
+  if (m_catMode == CatalogMode::Commands && m_catCat >= math::commandCategoryCount()) {
+    m_catMode = CatalogMode::Categories;
+  }
+  int row = m_catMode == CatalogMode::Categories ? m_catCat : m_catRow;
+  catalogMove(row, true);
+}
+
+void MathsConsole::closeCatalog() {
+  if (m_catMode == CatalogMode::Help) m_catMode = m_helpReturn;
+  if (m_catMode == CatalogMode::Search) m_catMode = m_searchReturn;
+  m_catOpen = false;
 }
 
 int MathsConsole::catalogRows() const {
-  return m_catLevel == 0 ? math::commandCategoryCount() + 1 : countIn(m_catCat);
+  switch (m_catMode) {
+    case CatalogMode::Categories:
+      return math::commandCategoryCount() + 1;
+    case CatalogMode::Commands:
+      return categorySize(m_catCat);
+    case CatalogMode::Search:
+      return m_searchCount;
+    case CatalogMode::Help:
+      return 0;
+  }
+  return 0;
+}
+
+int MathsConsole::catalogCommand(int row) const {
+  if (m_catMode == CatalogMode::Commands) return categoryCommand(m_catCat, row);
+  if (m_catMode != CatalogMode::Search || row < 0 || row >= m_searchCount) return -1;
+  return m_searchIndices[row];
 }
 
 void MathsConsole::catalogMove(int row, bool instant) {
   int rows = catalogRows();
   row = rows > 0 ? clamp(row, 0, rows - 1) : 0;
-  if (m_catLevel == 0) {
+  if (m_catMode == CatalogMode::Categories) {
     m_catCat = row;
-  } else {
+  } else if (m_catMode == CatalogMode::Commands) {
     m_catRow = row;
+  } else if (m_catMode == CatalogMode::Search) {
+    m_searchRow = row;
+  } else {
+    return;
   }
-  int visible = m_catLevel == 0 ? kCatRows0 : kCatRows1;
+  int visible = m_catMode == CatalogMode::Categories
+                    ? kCatRows0
+                    : m_catMode == CatalogMode::Search ? kCatRowsSearch : kCatRows1;
   float s = instant ? (float)row - (float)visible * 0.5f : m_catScroll.target;
   if ((float)row < s) s = (float)row;
   if ((float)row > s + (float)(visible - 1)) s = (float)(row - visible + 1);
@@ -533,42 +643,209 @@ void MathsConsole::catalogMove(int row, bool instant) {
   }
 }
 
+void MathsConsole::enterSearch() {
+  if (m_catMode != CatalogMode::Categories && m_catMode != CatalogMode::Commands) return;
+  m_searchReturn = m_catMode;
+  m_catMode = CatalogMode::Search;
+  rebuildSearch();
+  catalogMove(m_searchRow, true);
+}
+
+void MathsConsole::exitSearch() {
+  if (m_catMode != CatalogMode::Search) return;
+  m_catMode = m_searchReturn;
+  catalogMove(m_catMode == CatalogMode::Commands ? m_catRow : m_catCat, true);
+}
+
+void MathsConsole::resetSearch() {
+  m_searchRow = 0;
+  rebuildSearch();
+  catalogMove(0, true);
+}
+
+void MathsConsole::openHelp(int index) {
+  if (index < 0) return;
+  m_helpReturn = m_catMode;
+  m_helpIndex = index;
+  buildHelpCache(index);
+  m_helpScroll.snap(0);
+  m_catMode = CatalogMode::Help;
+}
+
+void MathsConsole::closeHelp() {
+  if (m_catMode != CatalogMode::Help) return;
+  m_catMode = m_helpReturn;
+  int row = m_catMode == CatalogMode::Search ? m_searchRow : m_catRow;
+  catalogMove(row, true);
+}
+
+void MathsConsole::appendHelpBytes(const char* text, int length, int scale, HelpColor color, int lineHeight) {
+  if (m_helpLineCount >= kMaxHelpLines || m_helpTextUsed + length > kHelpTextCapacity) {
+    m_helpTruncated = true;
+    return;
+  }
+  HelpLine& line = m_helpLines[m_helpLineCount++];
+  line.start = (uint16_t)m_helpTextUsed;
+  line.length = (uint8_t)length;
+  line.y = (int16_t)m_helpY;
+  line.scale = (uint8_t)scale;
+  line.color = (uint8_t)color;
+  for (int i = 0; i < length; i++) m_helpText[m_helpTextUsed + i] = text[i];
+  m_helpTextUsed += length;
+  m_helpY += lineHeight;
+}
+
+void MathsConsole::appendHelpLine(const char* text, int scale, HelpColor color, int lineHeight) {
+  int length = 0;
+  while (text[length]) length++;
+  appendHelpBytes(text, length, scale, color, lineHeight);
+}
+
+void MathsConsole::appendHelpText(const char* text, int cap, bool words, bool prettyText, int scale,
+                                  HelpColor color, int lineHeight) {
+  char buffer[3 * (math::kInputCapacity + 8)];
+  const char* source = text;
+  if (prettyText) {
+    pretty(text, buffer, (int)sizeof buffer);
+    source = buffer;
+  }
+  int pos = 0, start, end;
+  while (nextWrappedLine(source, cap, words, pos, start, end)) {
+    appendHelpBytes(source + start, end - start, scale, color, lineHeight);
+    if (m_helpTruncated) return;
+  }
+}
+
+void MathsConsole::appendHelpSection(const char* label, const char* text, int cap, bool words, bool prettyText,
+                                     HelpColor color) {
+  appendHelpLine(label, 1, kHelpAccentColor, kLine);
+  appendHelpText(text, cap, words, prettyText, 1, color, kLine);
+  m_helpY += kHelpGap;
+}
+
+void MathsConsole::buildHelpCache(int index) {
+  m_helpLineCount = 0;
+  m_helpTextUsed = 0;
+  m_helpY = 0;
+  m_helpTruncated = false;
+  const math::CommandInfo& info = math::commandInfo(index);
+  const int width = (int)kCatW - 24;
+  const int cap = (width + 1) / kAdvance;
+  const int nameCap = (width + 1) / (2 * kAdvance);
+  appendHelpText(info.name, nameCap, true, false, 2, kHelpTextColor, kHelpNameLine);
+  m_helpY += kHelpGap;
+  appendHelpSection("Syntaxe", info.syntax, cap, false, true, kHelpTextColor);
+  const char* formula = math::commandFormula(index);
+  if (formula) appendHelpSection("Formule", formula, cap, true, true, kHelpTextColor);
+  appendHelpSection("Aide", info.help, cap, true, false, kHelpTextColor);
+  appendHelpSection("Exemple", info.example, cap, false, true, kHelpDimColor);
+  int viewH = (int)kCatH - kHelpTop - kHelpBottom;
+  m_helpLimit = max(m_helpY - viewH, 0);
+}
+
 bool MathsConsole::updateCatalog(const Input& in) {
   if (!in.any()) return false;
-  int rows = catalogRows();
-  int row = m_catLevel == 0 ? m_catCat : m_catRow;
-  if (in.pressed(Key::Toolbox) || (in.pressed(Key::Back) && m_catLevel == 0)) {
-    m_catOpen = false;
+  if (in.pressed(Key::Toolbox)) {
+    closeCatalog();
     return true;
   }
+
+  if (m_catMode == CatalogMode::Help) {
+    if (in.pressed(Key::Var) || in.pressed(Key::Back)) {
+      closeHelp();
+    } else if (in.pressed(Key::Up) || in.pressed(Key::Down)) {
+      int dir = in.pressed(Key::Down) ? 1 : -1;
+      m_helpScroll.target = clamp(m_helpScroll.target + dir * kLine, 0.0f, (float)m_helpLimit);
+    }
+    return true;
+  }
+
+  if (m_catMode == CatalogMode::Search && (in.pressed(Key::Alpha) || in.pressed(Key::Back))) {
+    exitSearch();
+    return true;
+  }
+  if ((m_catMode == CatalogMode::Categories || m_catMode == CatalogMode::Commands) &&
+      in.pressed(Key::Alpha)) {
+    enterSearch();
+    return true;
+  }
+  if (in.pressed(Key::Back)) {
+    if (m_catMode == CatalogMode::Commands) {
+      m_catMode = CatalogMode::Categories;
+      catalogMove(m_catCat, true);
+    } else if (m_catMode == CatalogMode::Categories) {
+      closeCatalog();
+    }
+    return true;
+  }
+
+  int rows = catalogRows();
+  int row = m_catMode == CatalogMode::Categories ? m_catCat
+            : m_catMode == CatalogMode::Commands ? m_catRow
+                                                  : m_searchRow;
   if (in.pressed(Key::Up) || in.pressed(Key::Down)) {
     int dir = in.pressed(Key::Down) ? 1 : -1;
-    if (rows > 0) catalogMove((row + dir + rows) % rows, false);
+    if (rows > 0) {
+      int next = row + dir;
+      if (m_catMode == CatalogMode::Categories) {
+        catalogMove((next + rows) % rows, false);
+      } else if (next >= 0 && next < rows) {
+        catalogMove(next, false);
+      } else {
+        // Pas de long saut de la fin vers le début dans les commandes/recherche.
+        m_catHl.velocity += 3.0f * dir;
+      }
+    }
     return true;
   }
-  if (m_catLevel == 0) {
+
+  if (m_catMode == CatalogMode::Categories) {
     if (in.confirm() || in.pressed(Key::Right)) {
       if (row >= math::commandCategoryCount()) {
-        // Effacer l'historique.
         clearHistory();
-        m_catOpen = false;
-      } else if (countIn(row) > 0) {
-        m_catLevel = 1;
+        closeCatalog();
+      } else if (categorySize(row) > 0) {
+        m_catMode = CatalogMode::Commands;
         catalogMove(0, true);
       }
     }
     return true;
   }
-  if (in.pressed(Key::Back) || in.pressed(Key::Left)) {
-    m_catLevel = 0;
+
+  if (m_catMode == CatalogMode::Commands && in.pressed(Key::Left)) {
+    m_catMode = CatalogMode::Categories;
     catalogMove(m_catCat, true);
     return true;
   }
+  if (in.pressed(Key::Var)) {
+    openHelp(catalogCommand(row));
+    return true;
+  }
   if (rows > 0 && (in.confirm() || in.pressed(Key::Right))) {
-    const math::CommandInfo& info = math::commandInfo(nthIn(m_catCat, row));
-    if (m_sel >= 0) select(-1);
-    m_editor.insertText(in.pressed(Key::Right) ? info.example : info.insert);
-    m_catOpen = false;
+    int index = catalogCommand(row);
+    if (index >= 0) {
+      const math::CommandInfo& info = math::commandInfo(index);
+      if (m_sel >= 0) select(-1);
+      m_editor.insertText(in.pressed(Key::Right) ? info.example : info.insert);
+      closeCatalog();
+    }
+    return true;
+  }
+
+  if (m_catMode == CatalogMode::Search) {
+    if (in.pressed(Key::Backspace)) {
+      if (m_queryLength > 0) {
+        m_query[--m_queryLength] = 0;
+        resetSearch();
+      }
+      return true;
+    }
+    char c = searchChar(in);
+    if (c && m_queryLength < kQueryCapacity) {
+      m_query[m_queryLength++] = c;
+      m_query[m_queryLength] = 0;
+      resetSearch();
+    }
   }
   return true;
 }
@@ -733,6 +1010,46 @@ void MathsConsole::drawEntry(Canvas& c, const Palette& p, int i, int y, uint8_t 
   }
 }
 
+void MathsConsole::drawCatalogHelp(Canvas& c, const Palette& p, float x, float y, float w, float h, float op) const {
+  uint8_t a = alpha(op);
+  const math::CommandInfo& info = math::commandInfo(m_helpIndex);
+  c.drawText("Aide", (int)x + 10, (int)y + 7, 1, p.accent, a);
+  c.drawTextRight(math::commandCategory(info.category), (int)(x + w) - 10, (int)y + 7, 1, p.textDim, a);
+
+  const int textX = (int)x + 12;
+  const int top = (int)y + kHelpTop;
+  const int viewH = (int)h - kHelpTop - kHelpBottom;
+  const int limit = m_helpLimit;
+  const float scroll = clamp(m_helpScroll.value, 0.0f, (float)limit);
+
+  Rect saved = c.clip();
+  c.setClip(Rect{(int)x + 5, top, (int)w - 10, viewH}.intersected(saved));
+  for (int i = 0; i < m_helpLineCount; i++) {
+    const HelpLine& line = m_helpLines[i];
+    int ly = top + line.y - (int)scroll;
+    int lineHeight = line.scale == 2 ? kHelpNameLine : kLine;
+    if (!c.intersects(textX - 2, ly - 2, (int)w - 24, lineHeight + 4)) continue;
+    char buffer[256];
+    for (int j = 0; j < line.length; j++) buffer[j] = m_helpText[line.start + j];
+    buffer[line.length] = 0;
+    Color color = line.color == kHelpAccentColor ? p.accent
+                  : line.color == kHelpDimColor  ? p.textDim
+                                                 : p.text;
+    c.drawText(buffer, textX, ly, line.scale, color, a);
+  }
+  c.setClip(saved);
+  if (m_helpTruncated) c.drawTextRight("…", (int)(x + w) - 10, top + viewH - 11, 1, p.textDim, a);
+
+  if (scroll > 0) c.drawTextCentered("↑", (int)(x + w) - 8, top + 2, 1, p.textDim, a);
+  if (scroll < limit) {
+    c.drawTextCentered("↓", (int)(x + w) - 8, top + viewH - 9, 1, p.textDim, a);
+  }
+  c.drawTextCentered("↑↓ : défiler   var / Retour : fermer", (int)(x + w * 0.5f), (int)(y + h) - 25, 1,
+                     p.textDim, a);
+  c.drawTextCentered("Boîte à outils : fermer le catalogue", (int)(x + w * 0.5f), (int)(y + h) - 12, 1,
+                     p.textDim, a);
+}
+
 void MathsConsole::drawCatalog(Canvas& c, const Palette& p, float o, const Rect& hidden) const {
   float e = m_catAnim.value;
   if (e <= 0.01f) return;
@@ -750,17 +1067,25 @@ void MathsConsole::drawCatalog(Canvas& c, const Palette& p, float o, const Rect&
     c.setClip(saved);
   }
   float x = kCatX, y = kCatY + (1.0f - e) * 16.0f, w = kCatW, h = kCatH;
-  drawGlass(c, p, x, y, w, h, -1, op);
-  c.fillRoundRect(x, y, w, h, p.radius, p.surface, alpha(op * 0.9f));
+  // Le catalogue est opaque : inutile de recalculer le verre à chaque bande.
+  c.fillRoundRect(x, y, w, h, p.radius, p.surface, alpha(op));
   c.strokeRoundRect(x, y, w, h, p.radius, 1, p.accent, alpha(op * 0.6f));
+  if (m_catMode == CatalogMode::Help) {
+    drawCatalogHelp(c, p, x, y, w, h, op);
+    return;
+  }
 
   int cats = math::commandCategoryCount();
-  bool level1 = m_catLevel == 1;
+  bool categories = m_catMode == CatalogMode::Categories;
+  bool searching = m_catMode == CatalogMode::Search;
+  bool commands = !categories;
   int rows = catalogRows();
-  int row = level1 ? m_catRow : m_catCat;
+  int row = categories ? m_catCat : searching ? m_searchRow : m_catRow;
   // En-tête.
   int hy = (int)y + 7;
-  if (level1) {
+  if (searching) {
+    c.drawText("Recherche", (int)x + 10, hy, 1, p.accent, a);
+  } else if (commands) {
     c.drawText("‹", (int)x + 10, hy, 1, p.accent, a);
     c.drawText(math::commandCategory(m_catCat), (int)x + 20, hy, 1, p.accent, a);
   } else {
@@ -769,7 +1094,7 @@ void MathsConsole::drawCatalog(Canvas& c, const Palette& p, float o, const Rect&
   char count[16];
   {
     // « n / total »
-    int v[2] = {row + 1, rows}, n = 0;
+    int v[2] = {rows > 0 ? row + 1 : 0, rows}, n = 0;
     for (int k = 0; k < 2; k++) {
       char d[6];
       int m = 0, value = v[k];
@@ -788,19 +1113,36 @@ void MathsConsole::drawCatalog(Canvas& c, const Palette& p, float o, const Rect&
   }
   c.drawTextRight(count, (int)(x + w) - 10, hy, 1, p.textDim, a);
 
+  if (searching) {
+    float qy = y + 19;
+    c.fillRoundRect(x + 8, qy, w - 16, 17, 6, p.surface, alpha(op * 0.75f));
+    c.strokeRoundRect(x + 8, qy, w - 16, 17, 6, 1, p.accent, alpha(op * 0.45f));
+    c.drawText(">", (int)x + 14, (int)qy + 5, 1, p.accent, a);
+    if (m_queryLength > 0) {
+      c.drawText(m_query, (int)x + 24, (int)qy + 5, 1, p.text, a);
+      c.drawText("_", (int)x + 25 + Canvas::textWidth(m_query, 1), (int)qy + 5, 1, p.accent, a);
+    } else {
+      c.drawText("taper du texte", (int)x + 24, (int)qy + 5, 1, p.textDim, a);
+    }
+  }
+
   // Liste.
-  int visible = level1 ? kCatRows1 : kCatRows0;
-  int top = (int)y + kCatList;
+  int visible = categories ? kCatRows0 : searching ? kCatRowsSearch : kCatRows1;
+  int top = (int)y + (searching ? kCatListSearch : kCatList);
   Rect saved = c.clip();
   c.setClip(Rect{(int)x + 4, top, (int)w - 8, visible * kCatRow}.intersected(saved));
   float hl = (float)top + (m_catHl.value - m_catScroll.value) * kCatRow;
-  c.fillRoundRect(x + 8, hl, w - 16, kCatRow, 7, p.accent, alpha(op * 0.85f));
+  if (rows > 0) c.fillRoundRect(x + 8, hl, w - 16, kCatRow, 7, p.accent, alpha(op * 0.85f));
+  if (rows == 0) {
+    c.drawTextCentered("Aucun résultat", (int)(x + w * 0.5f), top + visible * kCatRow / 2 - 4, 1,
+                       p.textDim, a);
+  }
   int first = max(0, (int)m_catScroll.value), last = min(rows - 1, (int)m_catScroll.value + visible);
   for (int r = first; r <= last; r++) {
     int ry = (int)((float)top + ((float)r - m_catScroll.value) * kCatRow + 0.5f) + 4;
     bool on = r == row;
     Color color = on ? (Color)0xFFFF : p.text;
-    if (!level1) {
+    if (categories) {
       if (r >= cats) {
         c.fillRect((int)x + 12, ry - 4, (int)w - 24, 1, p.textDim, alpha(op * 0.3f));
         Color red = on ? (Color)0xFFFF : toColor(kErrorColor);
@@ -809,7 +1151,7 @@ void MathsConsole::drawCatalog(Canvas& c, const Palette& p, float o, const Rect&
       }
       c.drawText(math::commandCategory(r), (int)x + 16, ry, 1, color, a);
       char num[8];
-      int value = countIn(r), m = 0;
+      int value = categorySize(r), m = 0;
       char d[6];
       do {
         d[m++] = (char)('0' + value % 10);
@@ -824,7 +1166,9 @@ void MathsConsole::drawCatalog(Canvas& c, const Palette& p, float o, const Rect&
       num[n] = 0;
       c.drawTextRight(num, (int)(x + w) - 16, ry, 1, on ? (Color)0xFFFF : p.textDim, a);
     } else {
-      const math::CommandInfo& info = math::commandInfo(nthIn(m_catCat, r));
+      int command = catalogCommand(r);
+      if (command < 0) continue;
+      const math::CommandInfo& info = math::commandInfo(command);
       c.drawText(info.name, (int)x + 16, ry, 1, color, a);
       // Syntaxe à droite, si elle tient.
       char syn[3 * (math::kInputCapacity + 8)];
@@ -843,9 +1187,9 @@ void MathsConsole::drawCatalog(Canvas& c, const Palette& p, float o, const Rect&
   }
 
   // Détail de la commande choisie.
-  if (level1 && rows > 0) {
-    const math::CommandInfo& info = math::commandInfo(nthIn(m_catCat, row));
-    float dyb = (float)(top + kCatRows1 * kCatRow + 4);
+  if (commands && rows > 0) {
+    const math::CommandInfo& info = math::commandInfo(catalogCommand(row));
+    float dyb = (float)(top + visible * kCatRow + 4);
     c.fillRoundRect(x + 8, dyb, w - 16, 62, 8, p.surface, alpha(op * 0.6f));
     c.strokeRoundRect(x + 8, dyb, w - 16, 62, 8, 1, p.textDim, alpha(op * 0.3f));
     char buf[3 * (math::kInputCapacity + 8)];
@@ -868,9 +1212,20 @@ void MathsConsole::drawCatalog(Canvas& c, const Palette& p, float o, const Rect&
     drawSpan(c, ex, starts[0], starts[1], trunc, (int)x + 16, ty + 38, 1, p.textDim, a, false);
   }
 
-  const char* hint = level1 ? "OK : insérer   → : l'exemple   ← : catégories"
-                            : "OK : ouvrir   Retour : fermer";
-  c.drawTextCentered(hint, (int)(x + w * 0.5f), (int)(y + h) - 14, 1, p.textDim, a);
+  const char* l1;
+  const char* l2;
+  if (categories) {
+    l1 = "OK : ouvrir   Alpha : recherche";
+    l2 = "Retour : fermer   ↑↓ : choisir";
+  } else if (searching) {
+    l1 = "OK : insérer   → : exemple   var : aide";
+    l2 = "Alpha/Retour : quitter   Suppr : effacer";
+  } else {
+    l1 = "OK : insérer   → : exemple   var : aide";
+    l2 = "Alpha : recherche   Retour : catégories";
+  }
+  c.drawTextCentered(l1, (int)(x + w * 0.5f), (int)(y + h) - 25, 1, p.textDim, a);
+  c.drawTextCentered(l2, (int)(x + w * 0.5f), (int)(y + h) - 12, 1, p.textDim, a);
 }
 
 }  // namespace lw

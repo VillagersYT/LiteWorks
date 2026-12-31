@@ -5,14 +5,12 @@ namespace lw::mathsui {
 
 namespace {
 
-constexpr char kSqrtParen[3] = {math::kSqrt, '(', 0};
-
 // Arithmétique : « , » (la touche virgule donne un point), modulo, congruences.
 constexpr Entry kArith[] = {
     {",", ","}, {"mod", "mod"}, {"[", "["}, {"]", "]"}, {"=", "="}, {"y", "y"}, {"^-1", "^-1"},
 };
 constexpr Entry kComplex[] = {
-    {"i", "i"}, {"z", "z"}, {"=", "="}, {kSqrtParen, "√"}, {"conj(", "conj"},
+    {"z", "z"}, {"=", "="}, {"conj(", "conj"},
 };
 constexpr Entry kMatrix[] = {
     {"[", "["}, {"]", "]"}, {",", ","}, {";", ";"},
@@ -46,8 +44,8 @@ bool phase3Ui(math::Tool tool, ToolUi& out) {
       out.paletteCount = countOf(kComplex);
       out.keys[0] = "(2+3i)(1-i)   (1+i)/(2-i)   (1+i)^8";
       out.keys[1] = "z^2+2z+5=0   (1+i)z=3-i   z^3=1";
-      out.keys[2] = "Touche i : i   Boîte à outils : z = √ conj";
-      out.tip = "i : touche i   z, conj : boîte à outils";
+      out.keys[2] = "Touche i : i   Boîte à outils : z = conj";
+      out.tip = "i : touche i   z, =, conj : boîte à outils";
       return true;
     case math::Tool::Matrix:
       out.functions = false;

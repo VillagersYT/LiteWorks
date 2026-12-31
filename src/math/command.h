@@ -37,5 +37,14 @@ int commandCount();
 const CommandInfo& commandInfo(int i);
 int commandCategoryCount();
 const char* commandCategory(int i);  // « Algèbre », « Analyse », …
+// Formule associée à une entrée du catalogue, ou nullptr si sans objet.
+const char* commandFormula(int i);
+// Recherche ASCII insensible à la casse sur nom, alias, syntaxe et aide.
+void commandInitSearch();  // précalcule les alias, sans constructeur global
+bool commandMatches(int i, const char* query);
+int commandMatchCount(const char* query);
+int commandMatchAt(const char* query, int row);  // index kInfo, ou -1
+// Collecte les index dans le même ordre que commandMatchAt, en une seule passe.
+int commandCollectMatches(const char* query, uint8_t* out, int capacity);
 
 }  // namespace lw::math

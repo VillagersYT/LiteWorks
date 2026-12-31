@@ -14,10 +14,12 @@ namespace lw {
 // « × », kLessEqual « ≤ », kGreaterEqual « ≥ ».
 //
 // Clavier : chiffres, '.', + - × ÷ ( ), x^y ('^'), x² ("^2"), x,n,t ('x'),
-// Suppr efface, ←→ déplacent le curseur. alpha : la touche suivante donne une
-// lettre (disposition NumWorks) ; alpha deux fois : verrouillé. Boîte à
-// outils : palette (par défaut = < > ≤ ≥ ; ←→ choisir, OK insérer, Retour
-// fermer). Fonctions (setFunctions) : e^x → « e^( », ln → « ln( »,
+// Suppr efface, Shift+Suppr vide la ligne, ←→ déplacent le curseur. OK/EXE
+// équilibre les parenthèses à la fin : ajoute les fermantes manquantes et retire
+// les fermantes en trop. alpha : la touche suivante donne une lettre (disposition
+// NumWorks) ; alpha deux fois : verrouillé.
+// Boîte à outils : palette (par défaut = < > ≤ ≥ ; ←→ choisir, OK insérer,
+// Retour fermer). Fonctions (setFunctions) : e^x → « e^( », ln → « ln( »,
 // √ → « √( », sin → « sin( », cos → « cos( » ; Suppr efface la fonction entière.
 class MathEditor {
  public:
@@ -49,10 +51,15 @@ class MathEditor {
   Result update(const Input& in, uint32_t dtMs);
 
   AlphaMode alphaMode() const { return m_alpha; }
+  // Lettre NumWorks associée à la touche enfoncée, ou 0 si aucune.
+  // Partagé avec la recherche du catalogue pour garder un seul mapping.
+  static char alphaLetter(const Input& in);
   bool paletteOpen() const { return m_paletteOpen; }
   // Palette de la boîte à outils (nullptr : = < > ≤ ≥). Les entrées restent
   // à la charge de l'appelant (tableaux constants).
   void setPalette(const PaletteEntry* entries, int count);
+  void setPaletteEnabled(bool on);
+  bool paletteEnabled() const { return m_paletteEnabled; }
   // Touches de fonctions (outils d'analyse).
   void setFunctions(bool on) { m_functions = on; }
   // Touche virgule : caractère inséré (0 : « . », séparateur décimal).
@@ -73,6 +80,7 @@ class MathEditor {
 
   bool insert(const char* s);
   void erase();
+  void normalizeParentheses();
   bool handleChar(const Input& in);
   void follow(bool instant);  // défilement vers le curseur
 
@@ -84,6 +92,7 @@ class MathEditor {
   uint32_t m_blink = 0;
   AlphaMode m_alpha = AlphaMode::Off;
   bool m_paletteOpen = false;
+  bool m_paletteEnabled = true;
   bool m_functions = false;
   char m_comma = 0;
   int m_paletteChoice = 0;
